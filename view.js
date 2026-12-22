@@ -1,9 +1,9 @@
 /* Turns what happens in the rules into what you see: every event of the engine has its own animation here. */
-import * as F from './faces.js?v=63e7d600';
-import { BY_ID } from './cards.js?v=63e7d600';
-import { Stage, lerp, clamp, DEG } from './gl.js?v=63e7d600';
-import { sfx, wind } from './sound.js?v=63e7d600';
-import { t as T, kw } from './lang.js?v=63e7d600';
+import * as F from './faces.js?v=cf53d58e';
+import { BY_ID } from './cards.js?v=cf53d58e';
+import { Stage, lerp, clamp, DEG } from './gl.js?v=cf53d58e';
+import { sfx, wind } from './sound.js?v=cf53d58e';
+import { t as T, kw } from './lang.js?v=cf53d58e';
 
 const Z = 208, A = 100, SL = F.MAT.slot, PI = Math.PI;
 const E = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, hop: (t) => Math.sin(t * PI) };
@@ -32,12 +32,12 @@ const st0 = (st) => { st.resize(); st.solids.length = 0; st.rocks.length = 0; };
 const PF = ['x', 'y', 'z', 's', 'pitch', 'spin', 'flip', 'tilt', 'yaw'];
 export class View {
   constructor(cv, labels, me, o = {}) {
-    this.st = new Stage(cv); this.cv = cv; this.lab = labels; this.me = me; this.o = o; this.speed = o.speed || 1; this.fast = false; this.auto = o.quality ?? 0;
+    this.st = new Stage(cv); this.cv = cv; this.lab = labels; this.me = me; this.o = o; this.speed = o.speed || 1; this.fast = false; 
     this.tw = []; this.E = new Map(); this.q = []; this.running = false; this.s = null; this.hl = new Map(); this.dice = []; this.arrow = null; this.hover = null; this.sel = null; this.drag = null; this.clock = 0; this.todT = 0.02; this.full = new Map(); this.ctx = null;
-    this.scratch = document.createElement('canvas'); this.scratch.width = F.W; this.scratch.height = F.H;
+    this.scratch = document.createElement('canvas'); this.scratch.width = F.W * F.FINE; this.scratch.height = Math.round(F.H * F.FINE);
     this.backT = this.st.tex(F.back()); this.wildT = this.st.tex(F.back(1)); this.bgs = {};
     this.piles = {}; this.coins = {};
-    if (this.auto) this.st.q = this.auto;
+    this.quality(o.quality ?? 0); const [wd, rl] = F.wood(); this.st.wood = this.st.tex(wd); this.st.relief = this.st.tex(rl);
     let last = 0; const loop = (ts) => { if (this.dead) return; const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts; if (!this.manual) this.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
     document.addEventListener('visibilitychange', this.vis = () => { if (!document.hidden && this.q.length > 12) this.fast = true; });
   }
@@ -91,10 +91,21 @@ export class View {
     for (const l of this.floats || []) if (l.pos) { const p = st.project(typeof l.pos === 'function' ? l.pos() : l.pos); l.el.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`; }
     this.o.onframe && this.o.onframe();
   }
-  /** Lower the resolution when the computer can't keep up. Some windows are capped at 30 pictures a second, so it times a real drawing before it decides. */
+  /** v: 0 chooses by itself, 1 always the best, less than 1 always light. */
+  quality(v) { this.auto = v; this.lvl = v === 1 ? this.best() : v ? 3 : 0; this.slow = 0; this.ban = null; this.tryAt = 0; this.setLevel(this.lvl); }
+  /** Level -1 draws more dots than the screen has, for screens with large ones. */
+  best() { return !F.PHONE && (window.devicePixelRatio || 1) < 1.45 ? -1 : 0; }
+  dots(l) { return l < 0 ? 1.5 / (window.devicePixelRatio || 1) : [1, 1, 0.85, 0.72, 0.6, 0.5][l]; }
+  setLevel(l) { this.lvl = l; this.st.q = this.dots(l); this.st.lite = l > 0; }
+  /** Milliseconds for one real drawing (the middle one of three). */
+  timeDraw() { const g = this.st.gl, px = new Uint8Array(4), end = () => g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px), T = []; end(); for (let i = 0; i < 3; i++) { const t = performance.now(); this.st.draw(this.scene); end(); T.push(performance.now() - t); } return T.sort((a, b) => a - b)[1]; }
+  /** Keep it smooth: first fewer particles, then fewer dots, and back up when there is time to spare. Some windows are capped at 30 pictures a second, so it times a real drawing before it decides. */
   perf(dt) {
-    if (this.auto || document.hidden) return; this.pn = (this.pn || 0) + 1; this.pt = (this.pt || 0) + dt; if (this.pn < 50) return; const a = this.pt / this.pn; this.pn = this.pt = 0; if (this.clock < 1.5 || a < 0.024 || this.st.q <= 0.45 || !this.scene) return;
-    const g = this.st.gl, px = new Uint8Array(4), flush = () => g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); flush(); const t = performance.now(); this.st.draw(this.scene); flush(); if (performance.now() - t > 15) this.st.q = Math.max(0.45, this.st.q - 0.2);
+    if (this.auto || document.hidden || !this.scene) return; this.pn = (this.pn || 0) + 1; this.pt = (this.pt || 0) + dt; if (this.pn < 45) return; const a = this.pt / this.pn; this.pn = this.pt = 0; if (this.clock < 2.5) return;
+    this.slow = a > 0.0215 ? (this.slow || 0) + 1 : 0;
+    if (this.slow > 1) { this.slow = 0; if (this.lvl < 5 && this.timeDraw() > 11) { this.ban = [this.lvl, this.clock + 90]; this.setLevel(this.lvl + 1); this.tryAt = this.clock + 12; } return; }
+    const l = this.lvl - 1; if (this.slow || l < this.best() || this.clock < (this.tryAt || 0) || this.running || (this.ban && l <= this.ban[0] && this.clock < this.ban[1])) return;
+    this.tryAt = this.clock + 15; if (this.timeDraw() * Math.max(1.35, (this.dots(l) / this.dots(this.lvl)) ** 2) < 9) this.setLevel(l);
   }
 
   /* -------------------------------------------------- cards on the table */
@@ -104,7 +115,12 @@ export class View {
     return e;
   }
   kill(u) { const e = this.E.get(u); if (!e) return; if (e.own) this.st.drop(e.own); this.E.delete(u); }
-  fullTex(id) { let t = this.full.get(id); if (!t) { t = this.st.tex(F.face(id)); this.full.set(id, t); } return t; }
+  /** The full face of a card. The ones not seen for the longest time make room for new ones, unless they are on the table. */
+  fullTex(id) {
+    let t = this.full.get(id); if (t) { this.full.delete(id); this.full.set(id, t); return t; }
+    if (this.full.size > (F.PHONE ? 26 : 44)) { const used = new Set([...this.E.values()].map((e) => e.k.tex)); for (const p of Object.values(this.piles || {})) for (const k of p.cards || []) if (k) used.add(k.tex); for (const [k, x] of this.full) if (!used.has(x)) { this.st.drop(x); this.full.delete(k); break; } }
+    const cv = this.fullC ||= Object.assign(document.createElement('canvas'), { width: this.scratch.width, height: this.scratch.height }); t = this.st.tex(F.face(id, { canvas: cv })); this.full.set(id, t); return t;
+  }
   skin(e, id, board, st) {
     if (!id) { e.k.tex = null; e.id = null; e.sig = ''; return; }
     e.id = id; if (!board) { e.k.tex = this.fullTex(id); e.sig = id; return; }

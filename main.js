@@ -1,14 +1,14 @@
 /* The screens, the pointer, and the thread that joins rules, animation and network. */
-import * as F from './faces.js?v=63e7d600';
-import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=63e7d600';
-import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=63e7d600';
-import { Bot, LEVELS } from './ai.js?v=63e7d600';
-import { View } from './view.js?v=63e7d600';
-import { sfx, wake, mute, isMuted } from './sound.js?v=63e7d600';
-import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=63e7d600';
-import { say, Record, reportText } from './words.js?v=63e7d600';
-import { lessons, HOLD } from './tutor.js?v=63e7d600';
-import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=63e7d600';
+import * as F from './faces.js?v=cf53d58e';
+import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=cf53d58e';
+import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=cf53d58e';
+import { Bot, LEVELS } from './ai.js?v=cf53d58e';
+import { View } from './view.js?v=cf53d58e';
+import { sfx, wake, mute, isMuted } from './sound.js?v=cf53d58e';
+import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=cf53d58e';
+import { say, Record, reportText } from './words.js?v=cf53d58e';
+import { lessons, HOLD } from './tutor.js?v=cf53d58e';
+import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=cf53d58e';
 
 const $ = (s) => document.querySelector(s), body = document.body;
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('sd-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('sd-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
@@ -106,7 +106,7 @@ class Table {
   /** The computer's move. It gets the decisions made so far, and never looks at what you hold. */
   async think() {
     const g = this.game, n = g.log.length, can = () => !this.dead && !this.moving && this.game === g && g.log.length === n && g.want && g.want.p !== this.me; if (!can()) return;
-    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=63e7d600', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
+    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=cf53d58e', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
     if (!can()) return; if (!a || !g.act(a)) { a = this.bot.pick(g); if (!g.act(a)) return; } this.view.play(g.take());
   }
   get S() { return this.game.S; }
@@ -186,7 +186,7 @@ class Table {
   }
   menu() {
     const speeds = [[t('Slow'), 0.8], [t('Normal'), 1.15], [t('Fast'), 1.8]], quals = [[t('Auto'), 0], [t('Best'), 1], [t('Light'), 0.55]];
-    const shut = dialog(el('div.dlg', el('h2', t('Menu')), el('div', el('label.l', t('Language')), seg(LANGS, lang(), (l) => { shut(); speak(l); this.relang(); this.menu(); })), el('div', el('label.l', t('Tutorial')), seg([[t('On'), true], [t('Off'), false]], this.tut, (v) => this.tutor(v))), el('div', el('label.l', t('Animation speed')), seg(speeds, mem.get('speed', 1.15), (v) => { mem.set('speed', v); this.view.speed = v; })), el('div', el('label.l', t('Picture quality')), seg(quals, mem.get('quality', 0), (v) => { mem.set('quality', v); this.view.auto = v; this.view.st.q = v || 1; })), el('div.row', this.over ? null : btn(t('Give up'), '', () => { shut(); this.concede(this.me); this.net && this.net.quit(); }), btn(t('Leave the table'), '', () => { shut(); this.leave(); }))));
+    const shut = dialog(el('div.dlg', el('h2', t('Menu')), el('div', el('label.l', t('Language')), seg(LANGS, lang(), (l) => { shut(); speak(l); this.relang(); this.menu(); })), el('div', el('label.l', t('Tutorial')), seg([[t('On'), true], [t('Off'), false]], this.tut, (v) => this.tutor(v))), el('div', el('label.l', t('Animation speed')), seg(speeds, mem.get('speed', 1.15), (v) => { mem.set('speed', v); this.view.speed = v; })), el('div', el('label.l', t('Picture quality')), seg(quals, mem.get('quality', 0), (v) => { mem.set('quality', v); this.view.quality(v); })), el('div.row', this.over ? null : btn(t('Give up'), '', () => { shut(); this.concede(this.me); this.net && this.net.quit(); }), btn(t('Leave the table'), '', () => { shut(); this.leave(); }))));
   }
   concede(p) { if (this.over || !this.game) return; this.over = true; this.unteach(); const s = this.game.snap(); s.over = true; s.win = 1 - p; s.phase = 'over'; this.game.pend = null; this.view.q.length = 0; this.view.play([{ t: 'win', p: 1 - p, s }]); }
   leave() { this.dead = true; this.unteach(); this.wk && this.wk.terminate(); clearTimeout(this.bt); this.view.destroy(); this.net && this.net.close(); T = null; body.classList.remove('playing'); $('#hud').hidden = true; $('#hud').replaceChildren(); const c = $('#table'), n = c.cloneNode(); c.replaceWith(n); ses.set('table', null); home(); }
@@ -331,7 +331,7 @@ function speak(l, keep = true) { setLang(l); if (keep) mem.set('lang', l); $('#t
 addEventListener('error', (e) => console.error('page', e.message));
 (async () => {
   const asked = new URLSearchParams(location.search).get('lang'), saved = asked || mem.get('lang', null); speak(saved || ((navigator.language || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'), !!asked);
-  const ids = [...HEROES, ...CARDS, ...LOCATIONS, ...MONSTERS, ...TOKENS].map((c) => c.id), n = new Set(ids.map(F.artOf)).size, wait = el('p.ver', t('Laying out the table…')); let k = 0; $('#screen').replaceChildren(el('div.lobby', wait)); await F.loadFonts(); await F.loadUi(); await F.loadArt(ids, () => { wait.textContent = `${t('Laying out the table…')} ${Math.round((++k / n) * 100)}%`; });
+  const ids = [...HEROES, ...CARDS, ...LOCATIONS, ...MONSTERS, ...TOKENS].map((c) => c.id), n = new Set(ids.map(F.artOf)).size, wait = el('p.ver', t('Laying out the table…')); let k = 0; $('#screen').replaceChildren(el('div.lobby', wait)); await F.loadFonts(); await F.loadUi(); await F.loadWood(); await F.loadArt(ids, () => { wait.textContent = `${t('Laying out the table…')} ${Math.round((++k / n) * 100)}%`; });
   window.sd = { get T() { return T; }, practice, pick };
   const q = new URLSearchParams(location.search), was = ses.get('table'); if (q.get('hero') && BY_ID[q.get('hero')]) pick.hero = q.get('hero'); if (q.get('name')) pick.name = q.get('name'); if (q.get('tut')) pick.tut = q.get('tut') !== '0';
   try { document.createElement('canvas').getContext('webgl2') || home(() => t('This browser can’t draw the table. Try a recent Chrome, Edge, Firefox or Safari.')); } catch { /* */ }

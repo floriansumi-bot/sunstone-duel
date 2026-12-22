@@ -1,11 +1,17 @@
 /* Draws the card faces: Minimal Bold, the sun with tiny rays, a colour per type of card. */
-import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=63e7d600';
-import { t, kw, lang } from './lang.js?v=63e7d600';
+import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=cf53d58e';
+import { t, kw, lang } from './lang.js?v=cf53d58e';
 export const W = 512, H = 715;
 const GOLD = '#f5c542', RED = '#ff6b4a', GRN = '#6fe08a';
 const FOCUS = { jory: 0.68, bryn: 0.6, ansel: 0.52, corwin: 0.52, 'corwin-healed': 0.42, maren: 0.55, cutthroat: 0.6, fisher: 0.44, 'm-ghoul': 0.42, 'm-spider': 0.72, 'm-ogre': 0.5, 'm-eel': 0.52, militia: 0.55, oswin: 0.46, sunstone: 0.62, 'goblin-minion': 0.38, archer: 0.56, wolf: 0.32, stirge: 0.5, burn: 0.6, rider: 0.55, lantern: 0.52, tracks: 0.45, stolen: 0.5, forge: 0.5, 'guiding-bolt': 0.5, battleaxe: 0.45, scimitar: 0.62, 'wolf-pup': 0.62, 'loc-square': 0.4, 'loc-watch': 0.62, potion: 0.55, hoard: 0.45, 'holy-water': 0.55, 'm-stirges': 0.5, dawnbreak: 0.62 };
 const ART = {}; // id -> Image
-export const artUrl = (n) => `./art/${n}.webp`;
+/** Phones have small screens and little memory: they get lighter pictures. */
+export const PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
+export const FINE = PHONE ? 1 : 1.5; // dots of a card on the table for each unit of its drawing
+export const artUrl = (n) => `./art/${PHONE ? '' : 'hd/'}${n}.webp`;
+let WD = [];
+export const wood = () => WD;
+export const loadWood = async () => { WD = await Promise.all(['wood', 'wood-relief'].map((n) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = artUrl(n); }))); };
 export const artOf = (id) => (BY_ID[id] && BY_ID[id].art) || id;
 export function loadArt(names, tick) {
   return Promise.all([...new Set(names.map(artOf))].map((n) => new Promise((ok) => {
@@ -61,7 +67,7 @@ const ACC = { H: '#8fc4e8', R: '#ff8a5c', N: '#d9c9a3', W: '#8fe0b8' };
 export function face(id, { board = false, st = null, canvas = null, hp = null } = {}) {
   const k = canvas || document.createElement('canvas'); if (!canvas) { k.width = W; k.height = H; }
   const c = k.getContext('2d'), d = BY_ID[id]; c.setTransform(k.width / W, 0, 0, k.height / H, 0, 0); c.clearRect(0, 0, W, H);
-  c.save(); rr(c, 0, 0, W, H, 22); c.clip(); c.fillStyle = '#09090b'; c.fillRect(0, 0, W, H);
+  c.imageSmoothingQuality = 'high'; c.save(); rr(c, 0, 0, W, H, 22); c.clip(); c.fillStyle = '#09090b'; c.fillRect(0, 0, W, H);
   c.fontVariantNumeric = 'lining-nums'; c.textBaseline = 'alphabetic';
   const acc = ACC[d.fac];
   if (d.power) { hero(c, d, board, hp); c.restore(); return k; }
@@ -116,7 +122,7 @@ function hero(c, d, board, hp) {
   rr(c, 1.5, 1.5, W - 3, H - 3, 21); c.lineWidth = 3; c.strokeStyle = ACC[d.fac] + '66'; c.stroke();
 }
 export function back(wild) {
-  const k = document.createElement('canvas'); k.width = W; k.height = H; const c = k.getContext('2d'); rr(c, 0, 0, W, H, 22); c.clip();
+  const k = document.createElement('canvas'); k.width = W * FINE; k.height = Math.round(H * FINE); const c = k.getContext('2d'); c.scale(FINE, FINE); rr(c, 0, 0, W, H, 22); c.clip();
   const g = c.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.42, H * 0.62); (wild ? ['#29443b', '#0f1d19', '#040807'] : ['#26405f', '#0e1a2b', '#05080e']).forEach((x, i) => g.addColorStop([0, 0.58, 1][i], x)); c.fillStyle = g; c.fillRect(0, 0, W, H);
   const im = UI[wild ? 'moon' : 'sun']; if (im) c.drawImage(im, W / 2 - 206, H * 0.41 - 206, 412, 412);
   c.textAlign = 'center'; c.fillStyle = wild ? '#dfe8f2' : '#f3d589'; c.font = '700 44px Cardo'; c.fillText(wild ? t('The Wilds') : 'Sunstone Duel', W / 2, 538); c.font = 'italic 27px Cardo'; c.fillStyle = wild ? '#9fb4c4' : '#cfae66'; c.fillText('Open Quest', W / 2, 576);
@@ -135,7 +141,7 @@ export function trackEdge(k) {
 }
 export const stepPos = (i) => [216, -36 + i * 22];
 export function mat(fac) {
-  const s = 4, k = document.createElement('canvas'); k.width = MAT.w * s; k.height = MAT.h * s; const c = k.getContext('2d'); c.scale(s, s);
+  const s = PHONE ? 4 : 6, k = document.createElement('canvas'); k.width = MAT.w * s; k.height = MAT.h * s; const c = k.getContext('2d'); c.scale(s, s);
   const col = fac === 'R' ? ['#4a2620', '#1c1013'] : ['#2a3a4f', '#111923'];
   rr(c, 0.5, 0.5, MAT.w - 1, MAT.h - 1, 5); let g = c.createRadialGradient(MAT.w / 2, MAT.h * 0.45, 10, MAT.w / 2, MAT.h * 0.45, MAT.w * 0.55); g.addColorStop(0, col[0]); g.addColorStop(1, col[1]); c.fillStyle = g; c.fill(); c.clip();
   for (let i = 0; i < 5200; i++) { c.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.018)' : 'rgba(0,0,0,.05)'; c.fillRect(Math.random() * MAT.w, Math.random() * MAT.h, 0.5 + Math.random() * 2.4, 0.35); }
