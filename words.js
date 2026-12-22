@@ -1,0 +1,33 @@
+/* What happened, in words: the log beside the table, and the report at the end of a game. */
+import { BY_ID, VERSION } from './cards.js';
+const N = (id) => BY_ID[id].name;
+export function say(e, nm, me) {
+  const w = (p) => nm[p], who = (r) => { if (!r) return ''; if (r.h !== undefined) return w(r.h); if (r.m) return e.s.mon ? N(e.s.mon.id) : 'the monster'; for (const q of e.s.p) { const a = q.b.find((x) => x.u === r.u); if (a) return N(a.id); } return say.last[r.u] || 'an ally'; };
+  for (const q of e.s.p) for (const a of q.b) say.last[a.u] = N(a.id); if (e.u && e.id) say.last[e.u] = N(e.id);
+  switch (e.t) {
+    case 'roll': return `d20: ${w(0)} ${e.a}, ${w(1)} ${e.b}`; case 'first': return `${w(e.p)} goes first`; case 'table': return e.s.loc ? `Location: ${N(e.s.loc)}` : null;
+    case 'dawn': return ['day', `${w(e.p)}, day ${e.day}`]; case 'night': return ['day', 'Night']; case 'monster': return `${N(e.id)} arrives`; case 'd20': return `The d20 shows ${e.n}`; case 'quiet': return 'No monster comes';
+    case 'mstrike': return `${N(e.id)} strikes ${who(e.r)}`; case 'invoke': return `${w(e.p)} invokes ${N(e.id)}`; case 'hide': return `${w(e.p)} hides ${e.p === me ? N(e.id) : 'a card'} in the Mist`; case 'rest': return `${w(e.p)} rests`; case 'power': return e.trait ? null : `${w(e.p)} uses ${BY_ID[e.hero].power[0]}`;
+    case 'unmist': return e.trap && e.p !== me ? `${w(e.p)}'s card goes back to hand` : `${N(e.id)} comes out of the Mist${e.bluff ? ' (it was a bluff)' : ''}`; case 'call': return `${w(e.p)} calls ${N(e.id)}: ${e.bluff ? 'a bluff' : 'no bluff'}, ${e.n} damage to ${w(e.bluff ? e.o : e.p)}`; case 'level': return `Level Up: ${N(e.id)}`;
+    case 'attack': return `${N(e.id)} attacks ${who(e.r)}`; case 'swing': return `${w(e.p)} attacks ${who(e.r)} with ${N(e.id)}`; case 'trap': return `Trap: ${N(e.id)}`; case 'redirect': return 'A Goblin takes the hit'; case 'slain': return `${w(e.p)} slays ${N(e.id)}`; case 'bounty': return `Bounty: ${BY_ID[e.id].bounty}`;
+    case 'die': return `${N(e.id)} ${e.to === 'hand' ? 'runs back to hand' : 'dies'}`; case 'discard': return `${w(e.p)} discards ${N(e.id)}`; case 'hit': return e.n ? `${who(e.r)}: ${e.n} damage${e.weak ? ' (weak)' : ''}` : null; case 'heal': return e.n ? `${who(e.r)}: +${e.n} health` : null; case 'steal': return `${w(e.p)} steals ${N(e.id)}`; case 'tired': return `${w(e.p)}'s deck is empty`; case 'win': return ['day', e.p < 0 ? 'A draw' : `${w(e.p)} wins`]; default: return null;
+  }
+}
+say.last = {};
+
+/** Collects the numbers of one game for playtesting. */
+export class Record {
+  constructor(cfg, names, mode) { this.r = { v: VERSION, at: new Date().toISOString(), mode, full: !!(cfg.opts && cfg.opts.mist), heroes: cfg.heroes, names, first: 0, loc: null, hp: [[30, 30]], played: [], hides: 0, bluffs: 0, bluffsWon: 0, callsRight: 0, callsWrong: 0, traps: 0, slain: [], win: null, days: 0, min: 0 }; this.t0 = Date.now(); }
+  see(e) {
+    const r = this.r; r.days = Math.max(r.days, e.s.round);
+    switch (e.t) {
+      case 'first': r.first = e.p; break; case 'table': r.loc = e.s.loc; break; case 'invoke': r.played.push([e.p, e.id, e.s.p[e.p].day]); break; case 'level': r.played.push([e.p, e.id, e.s.p[e.p].day, 'level']); break;
+      case 'hide': r.hides++; if (BY_ID[e.id].kind !== 'trap' && BY_ID[e.id].cost > e.s.p[e.p].sun) r.bluffs++; break; case 'unmist': if (e.bluff) r.bluffsWon++; if (!e.trap) r.played.push([e.p, e.id, e.s.p[e.p].day, 'mist']); break; case 'call': r[e.bluff ? 'callsRight' : 'callsWrong']++; break; case 'trap': r.traps++; break; case 'slain': r.slain.push([e.p, e.id, e.s.round]); break;
+      case 'dusk': r.hp[e.s.round] = e.s.p.map((q) => Math.max(0, q.hp)); break; case 'win': r.win = e.p; r.hp[e.s.round] = e.s.p.map((q) => Math.max(0, q.hp)); r.min = Math.round((Date.now() - this.t0) / 60000); break;
+    }
+  }
+}
+export function reportText(r, note = {}) {
+  const w = (p) => `${r.names[p]} (${N(r.heroes[p])})`, cards = [0, 1].map((p) => `${w(p)} played: ` + r.played.filter((x) => x[0] === p).map((x) => `${N(x[1])} d${x[2]}${x[3] ? ' ' + x[3] : ''}`).join(', '));
+  return [`Sunstone Duel ${r.v}, ${r.at.slice(0, 16).replace('T', ' ')} UTC, ${r.full ? 'full rules' : 'first game rules'}`, `Winner: ${r.win < 0 ? 'draw' : w(r.win)} on day ${r.days}, ${r.min} min. First player: ${r.names[r.first]}.${r.loc ? ' Location: ' + N(r.loc) + '.' : ''}`, `Health by day (${r.names[0]}/${r.names[1]}): ${r.hp.filter(Boolean).map((x) => x.join('/')).join(', ')}`, `Mist: ${r.hides} hidden, ${r.bluffs} bluffs, ${r.bluffsWon} got through. Calls: ${r.callsRight} right, ${r.callsWrong} wrong. Traps sprung: ${r.traps}.`, `Monsters slain: ${r.slain.map((x) => `${N(x[1])} by ${r.names[x[0]]} (day ${x[2]})`).join(', ') || 'none'}`, ...cards, note.fun ? `Fun: ${note.fun}/5` : '', note.text ? `Note: ${note.text}` : ''].filter(Boolean).join('\n');
+}
