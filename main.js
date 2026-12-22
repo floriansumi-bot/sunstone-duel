@@ -1,13 +1,14 @@
 /* The screens, the pointer, and the thread that joins rules, animation and network. */
-import * as F from './faces.js?v=cc8a48f4';
-import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=cc8a48f4';
-import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=cc8a48f4';
-import { Bot, LEVELS } from './ai.js?v=cc8a48f4';
-import { View } from './view.js?v=cc8a48f4';
-import { sfx, wake, mute, isMuted } from './sound.js?v=cc8a48f4';
-import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=cc8a48f4';
-import { say, Record, reportText } from './words.js?v=cc8a48f4';
-import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=cc8a48f4';
+import * as F from './faces.js?v=fa540351';
+import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=fa540351';
+import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=fa540351';
+import { Bot, LEVELS } from './ai.js?v=fa540351';
+import { View } from './view.js?v=fa540351';
+import { sfx, wake, mute, isMuted } from './sound.js?v=fa540351';
+import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=fa540351';
+import { say, Record, reportText } from './words.js?v=fa540351';
+import { lessons, HOLD } from './tutor.js?v=fa540351';
+import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=fa540351';
 
 const $ = (s) => document.querySelector(s), body = document.body;
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('sd-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('sd-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
@@ -50,12 +51,12 @@ function rules() {
 let T = null; // the table being played
 class Table {
   constructor(o) {
-    Object.assign(this, { mode: 'bot', me: 0, ...o }); T = this; this.rec = null; this.evs = []; this.ui = {}; body.classList.add('playing'); $('#screen').replaceChildren(); this.buildHud();
-    this.view = new View($('#table'), $('#labels'), this.me, { names: this.names, speed: mem.get('speed', 1.15), quality: mem.get('quality', 0), onbusy: (b) => this.busy(b), onevent: (e) => this.heard(e), onapply: (s) => this.numbers(s), onlook: (e) => this.looked(e), onframe: () => this.frame() });
+    Object.assign(this, { mode: 'bot', me: 0, tut: pick.tut, seen: new Set(), due: [], ...o }); T = this; this.rec = null; this.evs = []; this.ui = {}; body.classList.add('playing'); $('#screen').replaceChildren(); this.buildHud();
+    this.view = new View($('#table'), $('#labels'), this.me, { names: this.names, speed: mem.get('speed', 1.15), quality: mem.get('quality', 0), onbusy: (b) => this.busy(b), onevent: (e) => this.heard(e), onapply: (s) => this.numbers(s), onlook: (e) => this.looked(e), onbefore: (e) => this.teach('before', e), onafter: (e, next) => this.teach('after', e, next), onframe: () => this.frame() });
     this.pointer();
   }
   begin(cfg, log = []) {
-    this.cfg = cfg; this.game = new Game(cfg); this.over = false; this.reported = false; this.evs = []; $('#labels').textContent = ''; for (const w of [this.ui.me, this.ui.foe]) w.children[1].textContent = ''; this.ui.me.children[0].textContent = this.names[this.me]; this.ui.foe.children[0].textContent = this.names[1 - this.me]; this.rec = new Record(cfg, this.names, this.mode === 'bot' ? `computer, ${this.level}` : this.mode); this.bot = this.mode === 'bot' ? new Bot(LEVELS[this.level]) : null; this.clear(); this.view.me = this.me; this.view.o.names = this.names;
+    this.cfg = cfg; this.game = new Game(cfg); this.over = false; this.reported = false; this.evs = []; this.due = []; this.unteach(); $('#labels').textContent = ''; for (const w of [this.ui.me, this.ui.foe]) w.children[1].textContent = ''; this.ui.me.children[0].textContent = this.names[this.me]; this.ui.foe.children[0].textContent = this.names[1 - this.me]; this.rec = new Record(cfg, this.names, this.mode === 'bot' ? `computer, ${this.level}` : this.mode); this.bot = this.mode === 'bot' ? new Bot(LEVELS[this.level]) : null; this.clear(); this.view.me = this.me; this.view.o.names = this.names;
     this.view.reset(cfg.heroes, cfg.heroes.map((h) => BY_ID[h].fac));
     if (log.length) { for (const [, a] of log) this.game.act(a); const ev = this.game.take(); for (const e of ev) { this.log(e); this.rec.see(e); if (e.t === 'first') this.view.order0 = e.p; if (e.t === 'table' && e.s.loc) this.view.setBg(e.s.loc.replace('loc-', '')); } this.view.apply(this.game.snap()); this.view.home(); this.view.hourTo(0.3); this.next(); } else this.view.play(this.game.take());
   }
@@ -63,11 +64,38 @@ class Table {
   busy(b) { this.moving = b; if (b) { this.clear(); this.status(); } else if (this.newLang) this.relang(); else this.next(); }
   /** Another language in the middle of a game: every card, mat, button and line of the log is written again. */
   relang() {
-    if (this.moving) { this.newLang = true; return; } this.newLang = false; const open = !this.ui.log.hidden; this.view.relang(); this.ui = {}; this.buildHud(); if (this.snapS) this.numbers(this.snapS); if (open) { this.ui.log.hidden = false; this.drawLog(); } this.next();
+    if (this.moving) { this.newLang = true; this.drawLesson(); return; } this.newLang = false; const open = !this.ui.log.hidden; this.view.relang(); this.ui = {}; this.buildHud(); if (this.snapS) this.numbers(this.snapS); if (open) { this.ui.log.hidden = false; this.drawLog(); } this.next();
   }
   heard(e) { this.log(e); this.rec.see(e); this.bot && this.bot.watch(e, 1 - this.me); if (e.t === 'win') this.over = true; }
   log(e) { this.evs.push(e); if (this.evs.length > 900) this.evs.shift(); if (this.ui.log && !this.ui.log.hidden) this.drawLog(); }
   drawLog() { const L = this.ui.log; L.replaceChildren(...this.evs.map((e) => say(e, this.names, this.me)).filter(Boolean).map((x) => (Array.isArray(x) ? el('h3', x[1]) : el('p', x)))); L.scrollTop = 1e6; }
+
+  /* -------------------- the tutorial (the lessons are in tutor.js) */
+  scene(o) { return { g: this, s: this.S, me: this.me, foe: 1 - this.me, ...o }; }
+  /** Lessons about what the table shows. The animations wait until you have read them. */
+  async teach(when, e, next) {
+    if (!this.tut || this.over || e.t === 'win') return; if (when === 'before' && e.t === 'roll') this.view.apply(e.s); const L = lessons(when, this.scene({ e, s: when === 'after' ? e.s : this.view.s || e.s, old: this.old }), this.seen); if (when === 'after') this.old = e.s;
+    for (const l of L) if (!this.due.some((x) => x.id === l.id)) this.due.push(l); if (when === 'after' && next && HOLD.has(next.t)) return; const due = this.due.splice(0).slice(0, 2); for (const l of due) if (this.tut && !this.dead && !this.over) await this.lesson(l);
+  }
+  /** Show one lesson: the camera goes there, the cards glow, and the game waits. Resolves to false when something else took its place. */
+  lesson(l, block = true) {
+    this.unteach(); this.seen.add(l.id); if (this.mode === 'net') ses.set('tut', { on: true, seen: [...this.seen] }); const v = this.view; sfx('flip');
+    return new Promise((done) => {
+      this.les = { ...l, block, done }; body.classList.toggle('teach', block); const E = (l.at || []).map((r) => [...v.E.values()].find((x) => x.ref === r)).filter(Boolean), C = E.filter((e) => e.home && e.home.hand === undefined);
+      if (block) { v.hl.clear(); v.sel = v.hover = null; this.chips(); this.side(); this.side2(); } for (const e of E) v.hl.set(e.ref, { a: 1, c: [1, 0.82, 0.4] });
+      if (block && l.place !== 'c' && (l.box || C.length)) { let b = l.box; if (!b) { const X = C.map((e) => e.home.x), Z = C.map((e) => e.home.z); b = [Math.min(...X) - 85, Math.max(...X) + 85, Math.min(...Z) - 80, Math.max(...Z) + 80]; } const w = Math.max(b[1] - b[0], 230), m = (b[0] + b[1]) / 2; v.camOn = 1; v.lowT = 0.6; v.look([[m - w / 2, m + w * 1.35, b[2], b[3]].map(Math.round), 50, 0, [0.1, 0.16, 0.03], 32], 0.8); this.les.side = 1; }
+      this.drawLesson();
+    });
+  }
+  drawLesson() {
+    const l = this.les; if (!l) return; if (l.el) { l.el.remove(); Object.assign(l, l.make() || {}); } const rich = (s) => s.split('**').map((x, i) => (i % 2 ? el('b', x) : x)), ok = btn(t('Got it'), '', () => this.unteach(true), 'go');
+    l.el = el('div.on.lesson', { role: 'dialog', 'aria-label': l.title }, el('p.ver', t('Tutorial')), el('h3', l.title), el('p', ...rich(l.text)), el('div.row', btn(t('Turn it off'), '', () => this.tutor(false)), ok)); l.el.classList.add(l.side ? 'r' : l.block ? 'c' : 't'); $('#hud').append(l.el); for (const m of l.els || []) m.remove(); l.els = (l.marks || []).map(() => el('div.mark')); $('#hud').append(...l.els); if (l.ring) $(l.ring)?.classList.add('ring'); if (l.block) ok.focus({ preventScroll: true });
+  }
+  unteach(read = false) { const l = this.les; if (!l) return; this.les = null; l.el && l.el.remove(); for (const m of l.els || []) m.remove(); body.classList.remove('teach'); for (const x of document.querySelectorAll('.ring')) x.classList.remove('ring'); if (l.block) { this.view.hl.clear(); if (!this.moving) this.view.home(); } l.done(read); if (read && !l.block) this.tip(); }
+  /** On or off, in the middle of a game too. */
+  tutor(on) { this.tut = on; keepTut(on); if (this.mode === 'net') ses.set('tut', { on, seen: [...this.seen] }); this.due = []; if (!on) this.unteach(true); else if (this.main()) this.next(); }
+  /** A word about the card you just clicked. It doesn't stop you from playing it. */
+  tip() { const v = this.view, i = v.sel == null ? -1 : v.handIx(v.sel); if (!this.tut || !this.main() || i < 0) return; const L = lessons('pick', this.scene({ d: BY_ID[this.q.hand[i].id] }), this.seen); if (L.length) this.lesson(L[0], false); }
 
   /* -------------------- whose move is it */
   next() {
@@ -78,14 +106,14 @@ class Table {
   /** The computer's move. It gets the decisions made so far, and never looks at what you hold. */
   async think() {
     const g = this.game, n = g.log.length, can = () => !this.dead && !this.moving && this.game === g && g.log.length === n && g.want && g.want.p !== this.me; if (!can()) return;
-    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=cc8a48f4', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
+    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=fa540351', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
     if (!can()) return; if (!a || !g.act(a)) { a = this.bot.pick(g); if (!g.act(a)) return; } this.view.play(g.take());
   }
   get S() { return this.game.S; }
   get q() { return this.S.p[this.me]; }
-  clear() { const v = this.view; if (!v) return; v.hl.clear(); v.arrow = null; v.mode = null; v.lowT = 0; v.sel = null; v.drag = null; this.aim = null; this.ask(); this.chips(); this.side(); this.side2(); }
+  clear() { const v = this.view; if (!v) return; if (this.les && !this.les.block) this.unteach(); v.hl.clear(); v.arrow = null; v.mode = null; v.lowT = 0; v.sel = null; v.drag = null; this.aim = null; this.ask(); this.chips(); this.side(); this.side2(); }
   mine(w) {
-    const q = this.q, N = (i) => BY_ID[q.hand[i].id];
+    const q = this.q; if (this.tut && !this.les) { const L = lessons(w.k === 'main' ? 'main' : 'want', this.scene({ w }), this.seen); if (L.length && (this.given = this.givenAt === this.game.log.length ? this.given : 0) < 2) { this.givenAt = this.game.log.length; this.given++; return void this.lesson(L[0]).then((ok) => { if (ok && !this.moving && this.game.want === w) this.next(); }); } } if (this.les && this.les.block) return;
     if (w.k === 'main') { this.view.home(); return this.glow(); }
     if (w.k === 'first') return this.ask(t('You rolled higher. The first player draws 4 cards, the second draws 6 and makes two choices on day 1.'), btn(t('Go first'), '', () => this.act('f' + this.me), 'go'), btn(t('Go second'), '', () => this.act('f' + (1 - this.me))));
     if (w.k === 'mull') return void chooseCards({ title: t('Your first cards'), sub: t('Click the cards you want to put back. You draw as many again. You can do this once.'), ids: q.hand.map((c) => c.id), mode: 'some', out: t('Put back'), ok: (n) => (n ? tn(n, 'Replace {n} card', 'Replace {n} cards') : t('Keep them all')) }).then((r) => this.act('m' + r.join('')));
@@ -128,9 +156,9 @@ class Table {
     const inv = btn(t('Invoke'), canInvoke(S, p, c.id) ? '' : why(), () => this.invoke(i), 'go'); inv.disabled = !canInvoke(S, p, c.id); L.push(inv);
     if (levelTargets(S, p, c.id).length) L.push(btn(t('Level Up'), t('Free, once a day'), () => this.level(i)));
     if (S.opts.mist) { const h = btn(t('Hide in the Mist'), q.mist ? t('The Mist holds one card') : q.inv <= 0 ? t('You have made your choice') : d.kind === 'trap' ? t('Waits for an attack') : d.cost > day ? t('This is a bluff') : t('Not a bluff'), () => this.hide(i)); h.disabled = !canHide(S, p); L.push(h); }
-    this.chips(L, c.u);
+    this.chips(L, c.u); this.unteach(); this.tip();
   }
-  chips(list, u) { const c = this.ui.chips; if (!c) return; this.chipU = list ? u : null; c.hidden = !list; c.replaceChildren(...(list || [])); }
+  chips(list, u) { const c = this.ui.chips; if (!c) return; if (!list && this.les && !this.les.block) this.unteach(); this.chipU = list ? u : null; c.hidden = !list; c.replaceChildren(...(list || [])); }
   askCall() { const e = this.S.p[1 - this.me], n = sunday(this.S, 1 - this.me); this.view.hl.set('mist' + (1 - this.me), { a: 1, c: [0.5, 0.75, 1] }); this.ask(t('Call it? If its sun power is higher than {n}, it’s a bluff and {name} takes the damage. If not, you do.', { n: Math.max(n, e.mist.day), name: this.names[1 - this.me] }), btn(t('Call the Mist'), '', () => this.act('c'), 'go'), btn(t('Cancel'), '', () => this.cancel())); }
   async looked(e) { await chooseCards({ title: e.hand ? t('Their hand and their Mist') : t('The card in their Mist'), ids: [...(e.hand || []), ...(e.mist ? [e.mist] : [])], labels: [...(e.hand || []).map(() => t('Hand')), ...(e.mist ? [t('Mist')] : [])], mode: 'look', ok: () => t('Done') }).catch(() => {}); }
 
@@ -140,7 +168,7 @@ class Table {
     u.sound = btn(isMuted() ? t('Sound off') : t('Sound on'), '', () => { mute(!isMuted()); u.sound.firstChild.textContent = isMuted() ? t('Sound off') : t('Sound on'); });
     u.bar.append(btn(t('Log'), '', () => { u.log.hidden = !u.log.hidden; if (!u.log.hidden) this.drawLog(); }), btn(t('Rules'), '', rules), ...(this.mode === 'net' ? [btn(t('Say'), '', () => { u.talk.hidden = !u.talk.hidden; })] : []), u.sound, btn(t('Menu'), '', () => this.menu()));
     u.talk.append(...['Hello!', 'Well played', 'Is that a bluff?', 'Ouch!', 'Thinking…', 'Good game'].map((x) => btn(t(x), '', () => { u.talk.hidden = true; this.net.say(x); this.said(this.me, x); })));
-    h.append(u.foe, u.me, u.bar, u.talk, u.log, u.side, u.read, u.acts, u.chips, u.ask);
+    h.append(u.foe, u.me, u.bar, u.talk, u.log, u.side, u.read, u.acts, u.chips, u.ask); this.drawLesson();
   }
   said(p, x) { const v = this.view, h = v.E.get('h' + p); if (h) v.float(v.pos(h, 40), t(x), 'big', 2.4); sfx('hover'); }
   numbers(s) { this.snapS = s; this.ui.acts.style.opacity = s.over || s.phase === 'night' || s.phase === 'setup' || (this.moving && s.cur !== this.me) ? 0 : 1; const line = (q) => t('{day}, hand {h}, deck {d}', { day: t(q.sun !== q.day ? 'Day {n} (counts as {m})' : 'Day {n}', { n: q.day, m: q.sun }), h: q.hand.length, d: q.deck }); for (const [e, p] of [[this.ui.me, this.me], [this.ui.foe, 1 - this.me]]) { e.children[0].textContent = this.names[p]; e.children[1].textContent = s.p[p].day ? line(s.p[p]) : ''; e.classList.toggle('act', s.cur === p && s.phase !== 'night' && s.phase !== 'setup' && !s.over); } }
@@ -158,13 +186,14 @@ class Table {
   }
   menu() {
     const speeds = [[t('Slow'), 0.8], [t('Normal'), 1.15], [t('Fast'), 1.8]], quals = [[t('Auto'), 0], [t('Best'), 1], [t('Light'), 0.55]];
-    const shut = dialog(el('div.dlg', el('h2', t('Menu')), el('div', el('label.l', t('Language')), seg(LANGS, lang(), (l) => { shut(); speak(l); this.relang(); this.menu(); })), el('div', el('label.l', t('Animation speed')), seg(speeds, mem.get('speed', 1.15), (v) => { mem.set('speed', v); this.view.speed = v; })), el('div', el('label.l', t('Picture quality')), seg(quals, mem.get('quality', 0), (v) => { mem.set('quality', v); this.view.auto = v; this.view.st.q = v || 1; })), el('div.row', this.over ? null : btn(t('Give up'), '', () => { shut(); this.concede(this.me); this.net && this.net.quit(); }), btn(t('Leave the table'), '', () => { shut(); this.leave(); }))));
+    const shut = dialog(el('div.dlg', el('h2', t('Menu')), el('div', el('label.l', t('Language')), seg(LANGS, lang(), (l) => { shut(); speak(l); this.relang(); this.menu(); })), el('div', el('label.l', t('Tutorial')), seg([[t('On'), true], [t('Off'), false]], this.tut, (v) => this.tutor(v))), el('div', el('label.l', t('Animation speed')), seg(speeds, mem.get('speed', 1.15), (v) => { mem.set('speed', v); this.view.speed = v; })), el('div', el('label.l', t('Picture quality')), seg(quals, mem.get('quality', 0), (v) => { mem.set('quality', v); this.view.auto = v; this.view.st.q = v || 1; })), el('div.row', this.over ? null : btn(t('Give up'), '', () => { shut(); this.concede(this.me); this.net && this.net.quit(); }), btn(t('Leave the table'), '', () => { shut(); this.leave(); }))));
   }
-  concede(p) { if (this.over || !this.game) return; this.over = true; const s = this.game.snap(); s.over = true; s.win = 1 - p; s.phase = 'over'; this.game.pend = null; this.view.q.length = 0; this.view.play([{ t: 'win', p: 1 - p, s }]); }
-  leave() { this.dead = true; this.wk && this.wk.terminate(); clearTimeout(this.bt); this.view.destroy(); this.net && this.net.close(); T = null; body.classList.remove('playing'); $('#hud').hidden = true; $('#hud').replaceChildren(); const c = $('#table'), n = c.cloneNode(); c.replaceWith(n); ses.set('table', null); home(); }
+  concede(p) { if (this.over || !this.game) return; this.over = true; this.unteach(); const s = this.game.snap(); s.over = true; s.win = 1 - p; s.phase = 'over'; this.game.pend = null; this.view.q.length = 0; this.view.play([{ t: 'win', p: 1 - p, s }]); }
+  leave() { this.dead = true; this.unteach(); this.wk && this.wk.terminate(); clearTimeout(this.bt); this.view.destroy(); this.net && this.net.close(); T = null; body.classList.remove('playing'); $('#hud').hidden = true; $('#hud').replaceChildren(); const c = $('#table'), n = c.cloneNode(); c.replaceWith(n); ses.set('table', null); home(); }
 
   /* -------------------- the pointer */
   frame() {
+    if (this.les && this.les.els) this.les.els.forEach((m, i) => { const [k, p] = this.les.marks[i], f = k === 'day' ? F.dayPos : F.hpPos, [a, b] = k === 'day' ? [f(1), f(9)] : [f(30), f(1)], z = this.view.spot(p, 'hero').z, P = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => this.view.st.project([(a[0] + b[0]) / 2 + x * (Math.abs(b[0] - a[0]) / 2 + 9), 2, z + (a[1] + b[1]) / 2 + y * (Math.abs(b[1] - a[1]) / 2 + 9)])), X = P.map((q) => q[0]), Y = P.map((q) => q[1]); Object.assign(m.style, { left: Math.min(...X) + 'px', top: Math.min(...Y) + 'px', width: Math.max(...X) - Math.min(...X) + 'px', height: Math.max(...Y) - Math.min(...Y) + 'px' }); });
     const v = this.view, c = this.ui.chips; if (this.chipU != null) { const e = v.E.get(this.chipU); if (e) { const H = innerHeight, px = Math.min(470, Math.max(210, H * 0.5)), s = v.inHand(e), r = s.sx + px * 0.36 + 12, left = r + 214 > innerWidth - 190; c.style.left = (left ? s.sx - px * 0.36 - 222 : r) + 'px'; c.style.top = H - px * 0.62 - 6 + 'px'; } }
     if (this.aim && this.aim.from && this.mx) { const e = [...v.E.values()].find((x) => x.ref === this.aim.from), t = this.over2 && this.aim.map.has(this.over2.ref) ? v.pos(this.over2, 3) : v.st.ground(this.mx[0], this.mx[1], 3); if (e) v.arrow = { from: v.pos(e, 8), to: t, h: 46, c: this.aim.foes ? [1, 0.35, 0.15] : [0.45, 1, 0.5] }; } else v.arrow = null;
   }
@@ -179,7 +208,7 @@ class Table {
     const at = (e) => { this.mx = [e.clientX, e.clientY]; this.mode2 = e.pointerType === 'touch' ? 'touch' : 'mouse'; };
     const over = (e) => { const t = this.pick(e.clientX, e.clientY); this.over2 = t && !t.pile ? t : null; const hand = t && t.home && t.home.hand !== undefined && t.home.p === this.me, main = this.main(); if (v.sel == null) { const h = hand && !this.aim ? t.u : null; if (h !== v.hover) { v.hover = h; if (h) sfx('hover'); } } else if (hand && t.u !== v.sel && e.pointerType === 'mouse') { v.hover = v.sel; } c.style.cursor = t && (this.aim ? this.aim.map.has(t.ref) : main || !hand) ? 'pointer' : ''; if (this.aim && t && t.id && t.ref !== this.aim.from && !hand) this.side2(t); else this.side2(); };
     c.onpointerdown = (e) => {
-      wake(); at(e); if (v.insp) return this.closeRead(); if (this.moving) { v.fast = true; } if (e.pointerType === 'touch') { v.sel == null && (v.hover = null); over(e); } const t = this.pick(e.clientX, e.clientY); if (e.button === 2) { t && this.read(t); return; } down = { x: e.clientX, y: e.clientY, t, id: e.pointerId, drag: false }; try { c.setPointerCapture(e.pointerId); } catch { /* */ } clearTimeout(hold); if (e.pointerType === 'touch' && t && !t.pile) hold = setTimeout(() => { if (down && !down.drag) { down = null; this.read(t); } }, 520);
+      wake(); at(e); if (this.les && this.les.block) return; if (v.insp) return this.closeRead(); if (this.moving) { v.fast = true; } if (e.pointerType === 'touch') { v.sel == null && (v.hover = null); over(e); } const t = this.pick(e.clientX, e.clientY); if (e.button === 2) { t && this.read(t); return; } down = { x: e.clientX, y: e.clientY, t, id: e.pointerId, drag: false }; try { c.setPointerCapture(e.pointerId); } catch { /* */ } clearTimeout(hold); if (e.pointerType === 'touch' && t && !t.pile) hold = setTimeout(() => { if (down && !down.drag) { down = null; this.read(t); } }, 520);
     };
     c.onpointermove = (e) => {
       at(e); if (down && down.t && !down.drag && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) { clearTimeout(hold); const t = down.t; if (this.main() && t.home && t.home.hand !== undefined && t.home.p === this.me && !this.aim) { down.drag = 'card'; this.chips(); v.sel = null; v.hover = null; v.lowT = 0.6; this.dropHints(t); sfx('card'); } else if (this.main() && !this.aim && this.ready(t)) { down.drag = 'aim'; this.use(t); } }
@@ -196,7 +225,7 @@ class Table {
     c.onpointerleave = () => { if (v.sel == null) v.hover = null; this.over2 = null; this.side2(); };
     this.keys = (e) => { if (this.dead) return removeEventListener('keydown', this.keys); if (e.key === 'Escape') { if (v.insp) this.closeRead(); else if (this.aim && this.ui.ask.textContent.includes(t('Cancel'))) this.cancel(); else { v.sel = v.hover = null; this.chips(); } } }; addEventListener('keydown', this.keys);
   }
-  main() { const w = this.game && this.game.want; return !this.moving && !!w && w.k === 'main' && w.p === this.me; }
+  main() { const w = this.game && this.game.want; return !this.moving && !(this.les && this.les.block) && !!w && w.k === 'main' && w.p === this.me; }
   side2(t) { if (t) { const x = this.mx[0] < innerWidth / 2; this.ui.side2 ||= (() => { const s = el('div#side'); s.id = 'side'; this.ui.side.after(s); return s; })(); const s = this.ui.side2, k = t.id + t.sig; if (s.dataset.k !== k) { s.dataset.k = k; s.replaceChildren(cardEl(t.id, 640)); } s.className = 'r'; s.hidden = false; } else if (this.ui.side2) this.ui.side2.hidden = true; }
   /** Is there something to do with this card on the table right now? */
   ready(t) { if (t.pile || !t.ref) return false; const p = this.me, S = this.S, q = this.q, a = q.b.find((x) => x.u === t.u); if (a) return canAttack(S, p, a) || (a.id === 'ysolde-captive' && !a.helped && q.b.length > 1); if (q.weapon && t.u === q.weapon.u) return !q.wused; if (q.relic && t.u === q.relic.u) return q.relic.id === 'lantern' && !!S.p[1 - p].mist; return t.ref === 'mist' + (1 - p); }
@@ -235,7 +264,7 @@ function chart(r, me) {
 }
 let db = null; if (inClaude()) window.claude.use('db').then((x) => { db = x; }).catch(() => {});
 function save(r, note) { const L = mem.get('games', []), g = { ...r, note: { ...note } }, i = L.findIndex((x) => x.at === r.at); if (i >= 0) L[i] = g; else L.push(g); mem.set('games', L.slice(-60)); if (db) { clearTimeout(save.t); save.t = setTimeout(() => db.doc('games/' + r.at.replace(/[^0-9]/g, '')).set(JSON.parse(JSON.stringify(g))).catch(() => {}), 700); } }
-function past() { const L = mem.get('games', []).slice().reverse(); dialog(el('div.dlg.past', el('h2', t('Past games')), L.length ? el('table', el('tr', ...['Date', 'Winner', 'Loser', 'Days', 'Calls', 'Fun'].map((x) => el('th', t(x)))), ...L.map((r) => { const w = Math.max(0, r.win), n = (p) => `${BY_ID[r.heroes[p]].name} (${r.names[p]})`; return el('tr', ...[new Date(r.at).toLocaleDateString(lang() === 'fr' ? 'fr-CH' : undefined), r.win < 0 ? t('Draw') : n(w), n(1 - w), r.days, t('{a} right, {b} wrong', { a: r.callsRight, b: r.callsWrong }), r.note && r.note.fun ? r.note.fun : ''].map((x) => el('td', String(x)))); })) : el('p', t('Games you finish on this device are listed here.')), L.length ? el('div.row', btn('Copy all reports', '', () => copy(L.map((r) => reportText(r, r.note || {})).join('\n\n'), t('Reports copied')), 'go')) : null)); }
+function past() { const L = mem.get('games', []).slice().reverse(); dialog(el('div.dlg.past', el('h2', t('Past games')), L.length ? el('table', el('tr', ...['Date', 'Winner', 'Loser', 'Days', 'Calls', 'Fun'].map((x) => el('th', t(x)))), ...L.map((r) => { const w = Math.max(0, r.win), n = (p) => `${BY_ID[r.heroes[p]].name} (${r.names[p]})`; return el('tr', ...[new Date(r.at).toLocaleDateString(lang() === 'fr' ? 'fr-CH' : undefined), r.win < 0 ? t('Draw') : n(w), n(1 - w), r.days, t('{a} right, {b} wrong', { a: r.callsRight, b: r.callsWrong }), r.note && r.note.fun ? r.note.fun : ''].map((x) => el('td', String(x)))); })) : el('p', t('Games you finish on this device are listed here.')), L.length ? el('div.row', btn(t('Copy all reports'), '', () => copy(L.map((r) => reportText(r, r.note || {})).join('\n\n'), t('Reports copied')), 'go')) : null)); }
 
 /* ---------------------------------------------------------------- a table with a friend */
 class Net {
@@ -250,7 +279,7 @@ class Net {
   }
   start() {
     const A = this.st.seat ? this.peer : this.st, B = this.st.seat ? this.st : this.peer, fresh = this.g !== this.st.r; if (!fresh) return; this.g = this.st.r; this.st.l = ''; this.used = 0; this.st.g = this.g; const cfg = { seed: (A.sd ^ Math.imul(B.sd, 31) ^ Math.imul(this.g, 0x9e3779b1)) >>> 0, heroes: [A.h, B.h], opts: { ...A.o } }, names = [A.n, B.n]; if (names[0] === names[1]) names[1] += ' 2';
-    if (this.table) { this.table.endShut && this.table.endShut(); this.table.names = names; } else { this.table = new Table({ mode: 'net', me: this.st.seat, names, net: this }); } this.table.begin(cfg); this.push(); this.pull();
+    if (this.table) { this.table.endShut && this.table.endShut(); this.table.names = names; } else { this.table = new Table({ mode: 'net', me: this.st.seat, names, net: this }); ses.set('tut', { on: pick.tut, seen: [] }); } this.table.begin(cfg); this.push(); this.pull();
   }
   mine(a) { this.st.l += (this.st.l ? ' ' : '') + a; this.push(); }
   /** Take the friend's next decision when the table is ready for it. */
@@ -259,11 +288,14 @@ class Net {
   quit() { this.st.x = this.g; this.push(); }
   rematch() { this.st.r = this.g + 1; this.table.again.disabled = true; this.table.again.lastChild.textContent = t('Waiting for {name}', { name: this.peer ? this.peer.n : t('your friend') }); this.push(); if (this.peer) this.hear(this.peer); }
   close() { this.shut = 1; this.link && this.link.close(); }
-  resume(s) { this.g = this.st.g; this.used = s.log.filter(([p]) => p !== this.st.seat).length; this.st.l = s.log.filter(([p]) => p === this.st.seat).map((x) => x[1]).join(' '); this.table = new Table({ mode: 'net', me: this.st.seat, names: s.names, net: this }); this.table.begin(s.cfg, s.log); }
+  resume(s) { this.g = this.st.g; this.used = s.log.filter(([p]) => p !== this.st.seat).length; this.st.l = s.log.filter(([p]) => p === this.st.seat).map((x) => x[1]).join(' '); this.table = new Table({ mode: 'net', me: this.st.seat, names: s.names, net: this }); const u = ses.get('tut'); if (u) { this.table.tut = u.on; this.table.seen = new Set(u.seen); } this.table.begin(s.cfg, s.log); }
 }
 
 /* ---------------------------------------------------------------- the first screen */
-const pick = { name: mem.get('name', ''), hero: mem.get('hero', 'roland'), full: mem.get('full', true) };
+const pick = { name: mem.get('name', ''), hero: mem.get('hero', 'roland'), full: mem.get('full', true), tut: mem.get('tut', true) };
+function keepTut(v) { pick.tut = v; mem.set('tut', v); }
+/** Asked before every game: do you want each part of the game explained when it first comes up? */
+const tutPick = () => el('div.tut', el('label.l', t('Tutorial')), seg([[t('On'), true], [t('Off'), false]], pick.tut, keepTut), el('p', t('Explains each part of the game once, when it first comes up.')));
 let stopWatch = () => {}, invited = '';
 const opts = () => ({ mist: pick.full, loc: pick.full, lvl: pick.full });
 function home(msg) {
@@ -279,7 +311,7 @@ function practice(level, rival) {
   if (LEVELS[level]) { stopWatch(); const foe = BY_ID[rival] || L[Math.floor(Math.random() * L.length)]; return void new Table({ mode: 'bot', me: 0, level, names: [me(), foe.name === me() ? t('Rival') : foe.name] }).begin({ seed: newSeed(), heroes: [mine.id, foe.id], opts: opts() }); }
   let lv = mem.get('level', 'easy'), foe = null; const ABOUT = { easy: t('Plays one move at a time and makes mistakes. Good for learning.'), medium: t('Plans its whole turn, and bluffs.'), hard: t('Thinks through many possible days ahead. It never sees your hand or your Mist.') }, hint = el('p', { style: 'color:var(--dim)' }), tell = () => { hint.textContent = ABOUT[lv]; };
   tell();
-  const shut = dialog(el('div.dlg', { style: 'width:min(520px,94vw)' }, el('h2', t('Play the computer')), el('div', el('label.l', t('How strong?')), seg([[t('Easy'), 'easy'], [t('Medium'), 'medium'], [t('Hard'), 'hard']], lv, (v) => { lv = v; mem.set('level', v); tell(); }), hint), el('div', el('label.l', t('Who plays against {name}?', { name: mine.name })), seg([[t('Surprise me'), null], ...L.map((h) => [h.name, h.id])], null, (v) => { foe = v; })), btn(t('Start'), pick.full ? t('Full game') : t('First game rules'), () => { shut(); practice(lv, foe); }, 'go')));
+  const shut = dialog(el('div.dlg', { style: 'width:min(520px,94vw)' }, el('h2', t('Play the computer')), el('div', el('label.l', t('How strong?')), seg([[t('Easy'), 'easy'], [t('Medium'), 'medium'], [t('Hard'), 'hard']], lv, (v) => { lv = v; mem.set('level', v); tell(); }), hint), el('div', el('label.l', t('Who plays against {name}?', { name: mine.name })), seg([[t('Surprise me'), null], ...L.map((h) => [h.name, h.id])], null, (v) => { foe = v; })), tutPick(), btn(t('Start'), pick.full ? t('Full game') : t('First game rules'), () => { shut(); practice(lv, foe); }, 'go')));
 }
 const state = (seat, c) => ({ v: PROTO, c, id: newId(), seat, n: me(), h: pick.hero, sd: newSeed(), o: opts(), w: null, r: 0, g: 0, l: '', x: 0 });
 function host() { stopWatch(); lobby(new Net(state(0, newCode()))); }
@@ -289,7 +321,7 @@ function lobby(net) {
   const link = location.protocol.startsWith('http') && !inClaude() ? `${location.origin}${location.pathname}?t=${st.c}${location.search.includes('net=') ? '&net=' + new URLSearchParams(location.search).get('net') : ''}` : null;
   const draw = () => { const m = net.peer; go.disabled = !m || st.r > 0; vs.replaceChildren(fig(st.h, st.n), el('h2', t('against')), m ? fig(m.h, m.n) : fig(null, st.seat ? t('Looking for the table') : t('An empty chair'))); p.textContent = conn !== 'on' && inClaude() && net.link && net.link.kind !== 'room' ? t('This view can’t reach other players. Open the page while signed in to Claude, with an invitation from its owner.') : conn !== 'on' ? (slow ? t('This network seems to block the connection. Try another Wi-Fi, or share your phone’s mobile data.') : t('Connecting…')) : !m ? (st.seat ? t('Looking for this table. Check the code if this takes long.') : inClaude() ? t('Your friend opens this same page and joins with the code, or clicks your name in the list.') : t('Send this code or the link to your friend.')) : st.r ? t('Waiting for {name} to start.', { name: m.n }) : m.r ? t('{name} is ready.', { name: m.n }) : t('{name} is here. Both of you press Start.', { name: m.n }); };
   net.onstatus = (x) => { conn = x; draw(); }; net.onpeer = () => { if (!net.table) draw(); }; net.onfull = () => { net.close(); home(); toast(t('This table already has two players')); }; net.onold = () => { p.textContent = t('You and your friend have different versions of this page. Both of you reload it.'); };
-  s.replaceChildren(el('div.lobby', el('p.ver', st.seat ? t('Joining table') : t('Your table')), el('div.big', st.c), p, el('div.row', go, link ? btn(t('Copy the link'), '', () => copy(link, t('Link copied'))) : btn(t('Copy the code'), '', () => copy(st.c, t('Code copied'))), btn(t('Leave'), '', () => { net.close(); home(); })), vs)); draw(); net.open();
+  s.replaceChildren(el('div.lobby', el('p.ver', st.seat ? t('Joining table') : t('Your table')), el('div.big', st.c), p, tutPick(), el('div.row', go, link ? btn(t('Copy the link'), '', () => copy(link, t('Link copied'))) : btn(t('Copy the code'), '', () => copy(st.c, t('Code copied'))), btn(t('Leave'), '', () => { net.close(); home(); })), vs)); draw(); net.open();
 }
 
 /* ---------------------------------------------------------------- start */
@@ -301,7 +333,7 @@ addEventListener('error', (e) => console.error('page', e.message));
   const asked = new URLSearchParams(location.search).get('lang'), saved = asked || mem.get('lang', null); speak(saved || ((navigator.language || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'), !!asked);
   const ids = [...HEROES, ...CARDS, ...LOCATIONS, ...MONSTERS, ...TOKENS].map((c) => c.id), n = new Set(ids.map(F.artOf)).size, wait = el('p.ver', t('Laying out the table…')); let k = 0; $('#screen').replaceChildren(el('div.lobby', wait)); await F.loadFonts(); await F.loadUi(); await F.loadArt(ids, () => { wait.textContent = `${t('Laying out the table…')} ${Math.round((++k / n) * 100)}%`; });
   window.sd = { get T() { return T; }, practice, pick };
-  const q = new URLSearchParams(location.search), was = ses.get('table'); if (q.get('hero') && BY_ID[q.get('hero')]) pick.hero = q.get('hero'); if (q.get('name')) pick.name = q.get('name');
+  const q = new URLSearchParams(location.search), was = ses.get('table'); if (q.get('hero') && BY_ID[q.get('hero')]) pick.hero = q.get('hero'); if (q.get('name')) pick.name = q.get('name'); if (q.get('tut')) pick.tut = q.get('tut') !== '0';
   try { document.createElement('canvas').getContext('webgl2') || home(() => t('This browser can’t draw the table. Try a recent Chrome, Edge, Firefox or Safari.')); } catch { /* */ }
   if (was && was.st && was.st.v === PROTO) { const n = new Net(was.st); try { n.resume(was); await n.open(); return; } catch (e) { console.error(e); ses.set('table', null); } }
   if (q.get('t')) { if (!pick.name) pick.name = t('Friend'); const c = q.get('t').toUpperCase().slice(0, 5); home(() => t('You are invited to table {code}. Choose your hero, then press Join.', { code: c })); invited = c; $('.code').value = c; } else home();

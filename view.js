@@ -1,9 +1,9 @@
 /* Turns what happens in the rules into what you see: every event of the engine has its own animation here. */
-import * as F from './faces.js?v=cc8a48f4';
-import { BY_ID } from './cards.js?v=cc8a48f4';
-import { Stage, lerp, clamp, DEG } from './gl.js?v=cc8a48f4';
-import { sfx, wind } from './sound.js?v=cc8a48f4';
-import { t as T, kw } from './lang.js?v=cc8a48f4';
+import * as F from './faces.js?v=fa540351';
+import { BY_ID } from './cards.js?v=fa540351';
+import { Stage, lerp, clamp, DEG } from './gl.js?v=fa540351';
+import { sfx, wind } from './sound.js?v=fa540351';
+import { t as T, kw } from './lang.js?v=fa540351';
 
 const Z = 208, A = 100, SL = F.MAT.slot, PI = Math.PI;
 const E = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, hop: (t) => Math.sin(t * PI) };
@@ -149,7 +149,7 @@ export class View {
     s.p.forEach((q, p) => {
       const mine = p === this.me, sd = this.sd(p);
       put('h' + p, 'h' + p, this.spot(p, 'hero'), q.hero, true, { hp: Math.max(0, q.hp) });
-      const n = q.b.length; q.b.forEach((a, i) => { const e = put(a.u, 0, { x: (i - (n - 1) / 2) * 78, y: 1, z: A * sd, s: 1.14, pitch: 0, spin: a.exh ? -0.36 : a.prone ? 0.3 : 0, flip: 0, tilt: 0, layer: 1 }, a.id, true, { ...a, kw: a.prone ? [...a.kw, 'prone'] : a.kw }); e.hid = a.kw.includes('hidden') ? 1 : 0; e.pro = a.prone ? 1 : 0; e.grey = a.prone ? 0.55 : a.exh ? 0.42 : 0; });
+      const n = q.b.length; q.b.forEach((a, i) => { const e = put(a.u, 0, { x: (i - (n - 1) / 2) * 78, y: 1, z: A * sd, s: 1.14, pitch: 0, spin: a.exh ? -0.36 : a.prone ? 0.3 : 0, flip: 0, tilt: 0, layer: 1 }, a.id, true, { ...a, hp: Math.max(0, a.hp), kw: a.prone ? [...a.kw, 'prone'] : a.kw }); e.hid = a.kw.includes('hidden') ? 1 : 0; e.pro = a.prone ? 1 : 0; e.grey = a.prone ? 0.55 : a.exh ? 0.42 : 0; });
       q.hand.forEach((c, i) => { const e = put(c.u, 0, { hand: i, n: q.hand.length, p }, mine ? c.id : null, false, null, { ...this.spot(p, 'deck', { flip: PI, y: 14 }) }); e.hid = e.pro = e.grey = 0; });
       for (const k of ['weapon', 'relic']) if (q[k]) { const e = put(q[k].u, 0, this.spot(p, k), q[k].id, true, k === 'weapon' ? q[k] : null); e.grey = k === 'weapon' && q.wused && s.cur === p ? 0.4 : 0; }
       if (q.mist) put(q.mist.u, 'mist' + p, this.spot(p, 'mist', { flip: PI, y: 1.5 }), mine ? q.mist.id : null, false);
@@ -219,8 +219,9 @@ export class View {
     while (this.q.length && !this.dead) {
       while (this.insp && !this.dead) await this.wait(0.08);
       const e = this.q.shift(); this.nx = this.q[0]; this.cur = e; let done = false; const ap = () => { if (!done) { done = true; this.apply(e.s); } };
+      if (this.o.onbefore) await this.o.onbefore(e);
       try { if (this['on_' + e.t]) await this['on_' + e.t](e, ap); } catch (x) { console.error(e.t, x); }
-      ap(); this.o.onevent && this.o.onevent(e); if (this.camOn && !e.s.over && !(this.q[0] && KEEP.has(this.q[0].t))) this.home();
+      ap(); this.o.onevent && this.o.onevent(e); if (this.o.onafter) await this.o.onafter(e, this.q[0]); if (this.camOn && !e.s.over && !(this.q[0] && KEEP.has(this.q[0].t))) this.home();
     }
     this.running = false; this.fast = false; this.o.onbusy && this.o.onbusy(false);
   }
