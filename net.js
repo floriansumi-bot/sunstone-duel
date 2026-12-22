@@ -21,7 +21,7 @@ function roomLink(room, code, id, hear, status) {
 }
 
 /* ------------------------------------------------ public relays: a very small MQTT 3.1.1 client */
-const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://mqtt.eclipseprojects.io/mqtt'], ROOT = 'sunstone-duel-v1';
+const BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt', 'wss://mqtt.eclipseprojects.io/mqtt'], ROOT = 'sunstone-duel-v1';
 const str = (s) => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
 export function packet(type, body) { const h = [type]; let n = body.length; do { let b = n % 128; n = Math.floor(n / 128); if (n) b |= 128; h.push(b); } while (n); const o = new Uint8Array(h.length + body.length); o.set(h); o.set(body, h.length); return o; }
 export const pConnect = (id) => packet(0x10, [...str('MQTT'), 4, 2, 0, 30, ...str(id)]);
