@@ -1,5 +1,5 @@
 /* What happened, in words: the log beside the table, and the report at the end of a game. */
-import { BY_ID, VERSION } from './cards.js';
+import { BY_ID, VERSION } from './cards.js?v=b9a48944';
 const N = (id) => BY_ID[id].name;
 export function say(e, nm, me) {
   const w = (p) => nm[p], who = (r) => { if (!r) return ''; if (r.h !== undefined) return w(r.h); if (r.m) return e.s.mon ? N(e.s.mon.id) : 'the monster'; for (const q of e.s.p) { const a = q.b.find((x) => x.u === r.u); if (a) return N(a.id); } return say.last[r.u] || 'an ally'; };

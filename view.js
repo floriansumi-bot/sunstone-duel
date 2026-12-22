@@ -1,8 +1,8 @@
 /* Turns what happens in the rules into what you see: every event of the engine has its own animation here. */
-import * as F from './faces.js';
-import { BY_ID } from './cards.js';
-import { Stage, lerp, clamp, DEG } from './gl.js';
-import { sfx, wind } from './sound.js';
+import * as F from './faces.js?v=b9a48944';
+import { BY_ID } from './cards.js?v=b9a48944';
+import { Stage, lerp, clamp, DEG } from './gl.js?v=b9a48944';
+import { sfx, wind } from './sound.js?v=b9a48944';
 
 const Z = 208, A = 100, SL = F.MAT.slot, PI = Math.PI;
 const E = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, hop: (t) => Math.sin(t * PI) };
@@ -82,12 +82,15 @@ export class View {
     for (const p of Object.values(this.piles)) { const hl = this.hl.get(p.ref); p.cards.forEach((k) => { k.halo = 0; }); if (hl && p.cards.length) { const k = p.cards[p.cards.length - 1]; k.halo = 1; k.haloC = hl.c; } cards.push(...p.cards); }
     for (const c of Object.values(this.coins)) { if (c.tx !== undefined) { c.x += (c.tx - c.x) * ch * 0.5; c.z += (c.tz - c.z) * ch * 0.5; } }
     if (this.mats) for (const m of this.mats) m.act += (((this.s && this.s.cur === m.p && this.s.phase !== 'night' && this.s.phase !== 'setup') ? 1 : 0) - m.act) * ch * 0.4;
-    st.resize(); st.draw({ mats: this.mats || [], cards, coins: Object.values(this.coins), dice: this.dice, arrow: this.arrow });
+    st.resize(); st.draw(this.scene = { mats: this.mats || [], cards, coins: Object.values(this.coins), dice: this.dice, arrow: this.arrow });
     for (const l of this.floats || []) if (l.pos) { const p = st.project(typeof l.pos === 'function' ? l.pos() : l.pos); l.el.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`; }
     this.o.onframe && this.o.onframe();
   }
-  /** Lower the resolution when the computer cannot keep up. */
-  perf(dt) { if (this.auto || document.hidden) return; this.pn = (this.pn || 0) + 1; this.pt = (this.pt || 0) + dt; if (this.pn >= 50) { const a = this.pt / this.pn; this.pn = this.pt = 0; if (this.clock > 1.5 && a > 0.03 && this.st.q > 0.45) this.st.q = Math.max(0.45, this.st.q - 0.2); } }
+  /** Lower the resolution when the computer can't keep up. Some windows are capped at 30 pictures a second, so it times a real drawing before it decides. */
+  perf(dt) {
+    if (this.auto || document.hidden) return; this.pn = (this.pn || 0) + 1; this.pt = (this.pt || 0) + dt; if (this.pn < 50) return; const a = this.pt / this.pn; this.pn = this.pt = 0; if (this.clock < 1.5 || a < 0.024 || this.st.q <= 0.45 || !this.scene) return;
+    const g = this.st.gl, px = new Uint8Array(4), flush = () => g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); flush(); const t = performance.now(); this.st.draw(this.scene); flush(); if (performance.now() - t > 15) this.st.q = Math.max(0.45, this.st.q - 0.2);
+  }
 
   /* -------------------------------------------------- cards on the table */
   ent(u, ref, o) {
@@ -104,7 +107,7 @@ export class View {
     F.face(id, { board: true, st: st && (st.kw || st.uses != null) ? st : null, hp: st && st.kw === undefined ? st.hp : null, canvas: this.scratch });
     if (e.own) this.st.retex(e.own, this.scratch); else e.own = this.st.tex(this.scratch); e.k.tex = e.own;
   }
-  handSlot(i, n, mine = true) { const Wd = this.cv.clientWidth, H = this.cv.clientHeight, h = this.hy * (mine ? 1 : 0.52), w = h * 0.716, mid = i - (n - 1) / 2, gap = Math.min(w * 0.86, (Wd * (mine ? 0.56 : 0.3)) / Math.max(n, 1)); return { x: Wd / 2 + mid * gap, y: mine ? H - h * 0.15 + mid * mid * h * 0.008 + (this.low || 0) * h * 0.42   : -h * 0.27, w, h, gap, mid }; }
+  handSlot(i, n, mine = true) { const Wd = this.cv.clientWidth, H = this.cv.clientHeight, h = this.hy * (mine ? 1 : 0.52), w = h * 0.716, mid = i - (n - 1) / 2, room = mine ? Math.min(Wd * 0.56, Wd - (H < 521 ? 212 : 276) - w * 0.4) : Wd * 0.3, gap = Math.min(w * 0.86, room / Math.max(n, 1)), half = ((n - 1) * gap + w) / 2, cx = mine ? Math.max(Math.min(Wd / 2, Wd - (H < 521 ? 212 : 276) - half), half + 6) : Wd / 2; return { x: cx + mid * gap, y: mine ? H - h * 0.15 + mid * mid * h * 0.008 + (this.low || 0) * h * 0.42   : -h * 0.27, w, h, gap, mid }; }
   /** Where a card rests: its own place on the table or in a hand. */
   pose(e) { return e.home.hand === undefined ? e.home : this.place(this.inHand(e)); }
   inHand(e) {

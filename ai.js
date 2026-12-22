@@ -1,8 +1,8 @@
 /* The computer opponent: tries legal moves on a copy of the game (rebuilt from its decisions).
    Easy looks one move ahead and is careless. Medium and hard plan a whole turn, then play out possible futures: 20 of them, or as many as fit in a second.
    It never looks at your hand, your deck or the card in your Mist. */
-import { BY_ID } from './cards.js';
-import { replay, sunday, atkOf, hpOf, guards, canAttack, attackTargets, targets, levelTargets, powerTargets, canInvoke, canHide } from './engine.js';
+import { BY_ID } from './cards.js?v=b9a48944';
+import { replay, sunday, atkOf, hpOf, guards, canAttack, attackTargets, targets, levelTargets, powerTargets, canInvoke, canHide } from './engine.js?v=b9a48944';
 
 const allyVal = (S, p, a) => {
   const at = atkOf(S, p, a), h = hpOf(a), k = a.kw; let v = 1 + at * 1.05 + Math.min(h, 12) * 0.75;
