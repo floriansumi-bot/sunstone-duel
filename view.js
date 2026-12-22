@@ -1,9 +1,9 @@
 /* Turns what happens in the rules into what you see: every event of the engine has its own animation here. */
-import * as F from './faces.js?v=86bca657';
-import { BY_ID } from './cards.js?v=86bca657';
-import { Stage, lerp, clamp, DEG } from './gl.js?v=86bca657';
-import { sfx, wind } from './sound.js?v=86bca657';
-import { t as T, kw } from './lang.js?v=86bca657';
+import * as F from './faces.js?v=cc8a48f4';
+import { BY_ID } from './cards.js?v=cc8a48f4';
+import { Stage, lerp, clamp, DEG } from './gl.js?v=cc8a48f4';
+import { sfx, wind } from './sound.js?v=cc8a48f4';
+import { t as T, kw } from './lang.js?v=cc8a48f4';
 
 const Z = 208, A = 100, SL = F.MAT.slot, PI = Math.PI;
 const E = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, hop: (t) => Math.sin(t * PI) };
@@ -231,7 +231,7 @@ export class View {
   async on_roll(e, ap) {
     ap(); const D = [e.a, e.b], tag = (p) => T('{name}: {n}', { name: this.nm(p), n: D[p] }); sfx('dice'); this.dice = [0, 1].map((p) => ({ n: D[p], x: 0, y: 0, z: 0, s: 30, ang: 20, c: p === this.me ? [0.2, 0.32, 0.6] : [0.6, 0.14, 0.1] }));
     await this.tween(1.25, (v, t) => { for (const p of [0, 1]) { const d = this.dice[p], s = this.sd(p); d.x = lerp(s * 330, s * -52, v); d.z = lerp(s * 120, s * 34, v); d.y = 30 + Math.abs(Math.sin(t * PI * 3.5)) * 90 * (1 - t) ** 1.4; d.ang = (1 - v) * 16; } }, E.out);
-    for (const p of [0, 1]) this.float([this.dice[p].x, 70, this.dice[p].z - 20], tag(p), 'big', 1.7); await this.wait(1.5); await this.tween(0.25, (v) => { for (const d of this.dice) d.s = 30 * (1 - v); }); this.dice = [];
+    for (const p of [0, 1]) this.float([this.sd(p) * -95, p === this.me ? 70 : 112, 0], tag(p), 'big', 1.7); await this.wait(1.5); await this.tween(0.25, (v) => { for (const d of this.dice) d.s = 30 * (1 - v); }); this.dice = [];
   }
   async on_first(e) { this.order0 = e.p; this.banner(e.p === this.me ? T('You go first') : T('{name} goes first', { name: this.nm(e.p) }), '', '', 1.3); await this.wait(0.9); }
   async on_table(e, ap) {

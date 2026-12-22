@@ -1,4 +1,4 @@
-import { MODEL } from './mesh.js?v=86bca657';
+import { MODEL } from './mesh.js?v=cc8a48f4';
 /* The table, drawn with WebGL2: a camera, lit cards that bend, soft shadows, drifting mist, particles, spell effects and bloom. */
 export const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const DEG = Math.PI / 180;
@@ -12,7 +12,8 @@ vec3 lit(vec3 p,vec3 n){vec3 l=uAmb+uSunC*max(dot(n,uSunD),0.);for(int i=0;i<2;i
 const GY = -150, WX = 1560, WH = 1830, WZ = -1250, WS = 400; // the ground, and the painting's half width, height and distance
 const WORLD = `uniform sampler2D uA,uB;uniform float uMix,uTime,uNight,uDusk,uIA,uIB;uniform vec3 uTint,uFog,uCam;${NOISE}
 vec3 pic(sampler2D t,vec2 u,float ia){float s=${(WX * 2 / WH).toFixed(4)}/ia;u=(u-.5)*(s>1.?vec2(1.,1./s):vec2(s,1.))+.5;return texture(t,clamp(u,.003,.997)).rgb;}
-vec3 world(vec2 u,float stars){float w=smoothstep(.6,.78,u.y);u.x+=w*(texture(uN,vec2(u.x*1.3,u.y*4.+uTime*.02)).r-.5)*.01;
+/* past its edges the painting goes on, mirrored, so no camera ever sees where it stops */
+vec3 world(vec2 u,float stars){u.x=1.-abs(mod(u.x,2.)-1.);u.y=abs(u.y);float w=smoothstep(.6,.78,u.y);u.x+=w*(texture(uN,vec2(u.x*1.3,u.y*4.+uTime*.02)).r-.5)*.01;
  vec3 c=mix(pic(uA,u,uIA),pic(uB,u,uIB),uMix);float l=dot(c,vec3(.3,.59,.11));float warm=smoothstep(.12,.4,c.r-c.b)*smoothstep(.3,.62,u.y)*smoothstep(.25,.6,l);
  vec3 night=mix(vec3(l),c,.25)*vec3(.34,.5,.9)*.62;night+=smoothstep(.62,.95,l)*vec3(.5,.62,.85)*.7;night=mix(night,c*vec3(1.25,.92,.6)*(.95+.12*sin(uTime*6.+u.x*40.)),warm*.85);
  vec3 dusk=c*vec3(1.16,.82,.78)+vec3(.09,.015,.06)*(1.-u.y);c=mix(c*uTint,dusk,uDusk);c=mix(c,night,uNight);
@@ -26,11 +27,11 @@ precision highp float;`;
 const SH = {
   /* the painting stands far behind the table; its light follows the hour */
   wall: [`#version 300 es
-in vec2 a;out vec2 v;out vec3 p;uniform mat4 uVP;void main(){v=a+.5;p=vec3(a.x*2.*WX,GY-WS+v.y*WH,WZ);gl_Position=uVP*vec4(p,1);}`, `${HEAD}in vec2 v;in vec3 p;out vec4 o;${WORLD}
+in vec2 a;out vec2 v;out vec3 p;uniform mat4 uVP;void main(){v=vec2(a.x*4.+.5,(a.y+.5)*2.);p=vec3(a.x*8.*WX,GY-WS+v.y*WH,WZ);gl_Position=uVP*vec4(p,1);}`, `${HEAD}in vec2 v;in vec3 p;out vec4 o;${WORLD}
 void main(){vec3 c=world(vec2(v.x,1.-v.y),1.);float m=fb(vec2(p.x*.0009+uTime*.006,p.y*.0022-uTime*.002));float h=smoothstep(520.,0.,p.y-GY);float fa=clamp(h*h*(.35+m*1.1)*(.7+uNight*.25),0.,.96);fa=mix(fa,.97,smoothstep(170.,0.,p.y-GY+m*60.-30.));c=mix(c,uFog*(.8+m*.24),fa);o=vec4(c,1);}`],
   /* the ground: a stone terrace, then the lake with the painting mirrored in it (or more stone, or a sea of mist) */
   ground: [`#version 300 es
-in vec2 a;out vec3 p;uniform mat4 uVP;void main(){p=vec3(a.x*2.*WX*1.3,GY,mix(WZ,1500.,a.y+.5));gl_Position=uVP*vec4(p,1);}`, `${HEAD}in vec3 p;out vec4 o;uniform float uKind;${WORLD}${LIGHT}
+in vec2 a;out vec3 p;uniform mat4 uVP;void main(){p=vec3(a.x*8.*WX,GY,mix(WZ,1500.,a.y+.5));gl_Position=uVP*vec4(p,1);}`, `${HEAD}in vec3 p;out vec4 o;uniform float uKind;${WORLD}${LIGHT}
 vec2 hh(vec2 q){return fract(sin(vec2(dot(q,vec2(127.1,311.7)),dot(q,vec2(269.5,183.3))))*43758.5);}
 void main(){vec3 V=normalize(p-uCam);vec2 q=p.xz;float nn=fb(q*.0011);
  /* flagstones */
