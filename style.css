@@ -56,8 +56,8 @@ label.l{font-size:16.5px;color:var(--dim);display:block;margin-bottom:3px}
 @media (max-height:520px){body{font-size:16px}.home{grid-template-columns:minmax(260px,330px) 1fr;align-items:start;padding-block:14px}.home h1{font-size:38px}.sub{margin:4px 0 10px;font-size:16.5px}#acts{width:196px;gap:5px;right:8px;bottom:8px}#acts .b{padding:2px 4px;min-height:40px;font-size:15px}#acts .wide{min-height:40px}#acts .b small{font-size:13px}.who b{font-size:17px}.who span{font-size:14.5px}#bar .b{padding:3px 9px;font-size:14.5px;min-height:36px}.fl .dmg{font-size:36px}.fl .xl{font-size:50px}.fl .heal{font-size:32px}.fl .huge{font-size:54px}.fl .big{font-size:26px}.bn h2{font-size:30px}.bn p{font-size:17px}#ask{font-size:17px;padding:7px 12px;bottom:8px}#read{font-size:15px}.tips{font-size:15px;padding:8px 11px}#side{width:min(190px,24vw)}#side .tips{display:none}.dlg{padding:12px 14px;gap:8px}.dlg h2{font-size:22px}#log{top:54px;bottom:54px;width:220px}}
 @media (prefers-reduced-motion:reduce){#screen::before{animation:none}.hero,.pick{transition:none}}
 .share{position:fixed;right:18px;top:14px;display:flex;gap:10px;align-items:center;--claude-color:#ffe3a0;--claude-background:rgba(12,15,23,.86)}
-@media (max-aspect-ratio:3/2){.who.me{left:auto;right:12px;bottom:168px}}
-@media (max-aspect-ratio:3/2) and (max-height:520px){.who.me{bottom:128px}}
+@media (max-aspect-ratio:3/2){.who.me{left:auto;right:12px;bottom:214px}}
+@media (max-aspect-ratio:3/2) and (max-height:520px){.who.me{bottom:152px}}
 .lang{display:flex;margin-bottom:12px}.lang .seg{min-width:200px}.lang .seg button{min-height:38px;padding:4px 12px}
 .pw{font-size:15px}
 /* the tutorial */
