@@ -1,9 +1,9 @@
 /* Turns what happens in the rules into what you see: every event of the engine has its own animation here. */
-import * as F from './faces.js?v=21a0aa74';
-import { BY_ID } from './cards.js?v=21a0aa74';
-import { Stage, lerp, clamp, DEG } from './gl.js?v=21a0aa74';
-import { sfx, wind } from './sound.js?v=21a0aa74';
-import { t as T, kw } from './lang.js?v=21a0aa74';
+import * as F from './faces.js?v=a3ada463';
+import { BY_ID } from './cards.js?v=a3ada463';
+import { Stage, lerp, clamp, DEG } from './gl.js?v=a3ada463';
+import { sfx, wind } from './sound.js?v=a3ada463';
+import { t as T, kw } from './lang.js?v=a3ada463';
 
 const Z = 208, A = 100, SL = F.MAT.slot, PI = Math.PI;
 const E = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, hop: (t) => Math.sin(t * PI) };
@@ -12,9 +12,11 @@ const TY = { Fire: [1, 0.45, 0.1], Radiant: [1, 0.86, 0.42], Curse: [0.62, 0.32,
 const R = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a)), RS = (a) => (Math.random() - 0.5) * 2 * a;
 /* where the camera goes: box of the table to show, height angle, turn, free margins, lens angle, lens shift */
 const T4 = [-325, 325, -262, 262], CAMS = {
-  play: [T4, 47, 0, [0.02, 0.2, 0.01]], wait: [T4, 44, 0.03, [0.03, 0.19, 0.01]], night: [T4, 15, 0.05, [0.5, 0.02, 0.02], 44, 0.52], dawn: [T4, 16, -0.05, [0.48, 0.02, 0.02], 44, 0.5],
+  play: [T4, 47, 0, [0.02, 0.2, 0.01]], wait: [T4, 44, 0.03, [0.03, 0.19, 0.01]], night: [T4, 15, 0.05, [0.5, 0.02, 0.02], 44, 0.52], dawn: [T4, 16, -0.05, [0.48, 0.02, 0.02], 44, 0.5], roll: [[-150, 150, -78, 78], 40, 0.05, [0.46, 0.03, 0.03], 34],
   foe: [[-215, 215, -262, 48], 80, 0, [0.03, 0.1, 0.02]], own: [[-215, 215, 52, 262], 80, 0, [0.04, 0.12, 0.02]], both: [[-250, 250, -262, 262], 82, 0, [0.02, 0.05, 0.02]], end: [T4, 22, 0.12, [0.4, 0.02, 0.02], 40, 0.4],
 };
+/* The page asks to turn a phone held upright (see #turn in style.css): the game waits meanwhile. */
+const UPRIGHT = typeof matchMedia === 'function' ? matchMedia('(orientation:portrait) and (max-width:700px)') : { matches: false };
 const KEEP = new Set('hit strike watch hunt trap heal die buff redirect cond kw swing slain monster d20 mstrike quiet back discard aim win arrive power'.split(' '));
 const KIND = { hall: 1, kennel: 1, watch: 2 };
 /* what an ally fights with */
@@ -68,7 +70,7 @@ export class View {
   wait(s) { return this.tween(s, () => {}); }
   frame(rdt) {
     const sp = this.speed * (this.fast ? 4 : 1), dt = rdt * sp, st = this.st; this.clock += dt;
-    if (!this.manual) this.perf(rdt);
+    if (!this.manual) this.perf(rdt); this.reshape();
     const list = this.tw; this.tw = []; for (const w of list) { w.t += dt; const x = clamp(w.t / w.dur); w.f(w.ease(x), x); if (x >= 1) w.ok(); else this.tw.push(w); }
     st.step(Math.min(dt, 0.1));
     st.tod += (this.todT - st.tod) * (1 - Math.exp(-dt * 1.5)); wind(clamp(1 - Math.abs((st.tod % 1) - 0.75) * 4));
@@ -141,7 +143,12 @@ export class View {
   }
   place(c) { const st = this.st, dist = st.D * c.d, ppu = this.cv.clientHeight / (2 * Math.tan(st.fov / 2) * dist), p = st.front(c.sx, c.sy, dist); return { x: p[0], y: p[1], z: p[2], s: c.px / (88 * ppu), pitch: st.facing(), spin: c.spin, flip: c.flip, tilt: 0, yaw: st.cam.yaw, held: 1, layer: c.layer }; }
   /* ---- the camera */
-  look(name, t = 0.7) { const c = typeof name === 'string' ? CAMS[name] : name; this.view = name; this.st.goal = this.st.fit(...c); this.st.camTime = t / Math.max(1, this.speed * (this.fast ? 2 : 1)); }
+  /** When the window changes shape, as when a phone is turned, frame the same part of the table again. */
+  reshape() {
+    const w = this.cv.clientWidth, h = this.cv.clientHeight, a = w / h; if (!w || !h || a === this.shape) return; const was = this.shape; this.shape = a; if (!was || !this.shot) return;
+    const st = this.st; st.resize(); st.goal = st.fit(...this.shot); if (Math.abs(a / was - 1) > 0.12) { st.cam = { ...st.goal }; for (const k in st.vel) st.vel[k] = 0; }
+  }
+  look(name, t = 0.7) { const c = typeof name === 'string' ? CAMS[name] : name; this.view = name; this.shot = c; this.st.goal = this.st.fit(...c); this.st.camTime = t / Math.max(1, this.speed * (this.fast ? 2 : 1)); }
   home(t = 0.8) { this.camOn = 0; if (!this.mode) this.lowT = 0; const s = this.s; this.look(this.mode || (s && s.phase !== 'setup' && s.cur !== this.me && !s.over ? 'wait' : 'play'), t); }
   /** Move in on a fight between two places. */
   focus(a, b, { el = 40, yaw = null, pad = 92, t = 0.5, min = 300 } = {}) {
@@ -233,7 +240,7 @@ export class View {
   async pump() {
     this.running = true; this.o.onbusy && this.o.onbusy(true);
     while (this.q.length && !this.dead) {
-      while (this.insp && !this.dead) await this.wait(0.08);
+      while ((this.insp || UPRIGHT.matches) && !this.dead) await this.wait(0.08);
       const e = this.q.shift(); this.nx = this.q[0]; this.cur = e; let done = false; const ap = () => { if (!done) { done = true; this.apply(e.s); } };
       if (this.o.onbefore) await this.o.onbefore(e);
       try { if (this['on_' + e.t]) await this['on_' + e.t](e, ap); } catch (x) { console.error(e.t, x); }
@@ -246,9 +253,9 @@ export class View {
 
   /* ================================================== the start */
   async on_roll(e, ap) {
-    ap(); const D = [e.a, e.b], tag = (p) => T('{name}: {n}', { name: this.nm(p), n: D[p] }); sfx('dice'); this.dice = [0, 1].map((p) => ({ n: D[p], x: 0, y: 0, z: 0, s: 30, ang: 20, c: p === this.me ? [0.2, 0.32, 0.6] : [0.6, 0.14, 0.1] }));
+    ap(); const D = [e.a, e.b], tag = (p) => T('{name}: {n}', { name: this.nm(p), n: D[p] }); this.look('roll', 0.8); this.camOn = 1; await this.wait(0.35); sfx('dice'); this.dice = [0, 1].map((p) => ({ n: D[p], x: 0, y: 0, z: 0, s: 30, ang: 20, c: p === this.me ? [0.2, 0.32, 0.6] : [0.6, 0.14, 0.1] }));
     await this.tween(1.25, (v, t) => { for (const p of [0, 1]) { const d = this.dice[p], s = this.sd(p); d.x = lerp(s * 330, s * -52, v); d.z = lerp(s * 120, s * 34, v); d.y = 30 + Math.abs(Math.sin(t * PI * 3.5)) * 90 * (1 - t) ** 1.4; d.ang = (1 - v) * 16; } }, E.out);
-    for (const p of [0, 1]) this.float([this.sd(p) * -95, p === this.me ? 70 : 112, 0], tag(p), 'big', 1.7); await this.wait(1.5); await this.tween(0.25, (v) => { for (const d of this.dice) d.s = 30 * (1 - v); }); this.dice = [];
+    for (const p of [0, 1]) this.float([this.sd(p) * -58, p === this.me ? 74 : 80, this.sd(p) * 34], tag(p), 'big', 1.7); await this.wait(1.5); await this.tween(0.25, (v) => { for (const d of this.dice) d.s = 30 * (1 - v); }); this.dice = [];
   }
   async on_first(e) { this.order0 = e.p; this.banner(e.p === this.me ? T('You go first') : T('{name} goes first', { name: this.nm(e.p) }), '', '', 1.3); await this.wait(0.9); }
   async on_table(e, ap) {
