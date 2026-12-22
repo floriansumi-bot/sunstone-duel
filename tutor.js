@@ -2,9 +2,9 @@
    when:  'before' / 'after' an event is shown, 'main' = your day, 'want' = another decision of yours, 'pick' = you click a card in your hand
    of(c): false, or what to show: { title, text, at: [cards that glow], box: [x0, x1, z0, z1] of the table, marks: [['day' or 'hp', player]] a frame around that track on the mat, ring: part of the screen, place }
    c: { g: the table (main.js), e: the event, s: the game as it is now, me, foe }   The words are English keys; fr.js holds the French. */
-import { BY_ID } from './cards.js?v=cc513cc9';
-import { canAttack, levelTargets, powerTargets, sunday, canHide } from './engine.js?v=cc513cc9';
-import { t, kw, remind, lang } from './lang.js?v=cc513cc9';
+import { BY_ID } from './cards.js?v=63e7d600';
+import { canAttack, levelTargets, powerTargets, sunday, canHide } from './engine.js?v=63e7d600';
+import { t, kw, remind, lang } from './lang.js?v=63e7d600';
 
 const name = (id) => BY_ID[id].name, bold = (x) => `**${x}${/[.!?]$/.test(x) ? '' : '.'}**`, plain = (s) => (s || '').replace(/\n/g, ' '), foeName = (c) => c.g.names[c.foe];
 const unit = (s, u) => s && s.p.flatMap((q) => q.b).find((a) => a.u === u), refs = (L) => L.map((x) => 'u' + x.u);

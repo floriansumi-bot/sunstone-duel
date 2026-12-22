@@ -1,14 +1,14 @@
 /* The screens, the pointer, and the thread that joins rules, animation and network. */
-import * as F from './faces.js?v=cc513cc9';
-import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=cc513cc9';
-import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=cc513cc9';
-import { Bot, LEVELS } from './ai.js?v=cc513cc9';
-import { View } from './view.js?v=cc513cc9';
-import { sfx, wake, mute, isMuted } from './sound.js?v=cc513cc9';
-import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=cc513cc9';
-import { say, Record, reportText } from './words.js?v=cc513cc9';
-import { lessons, HOLD } from './tutor.js?v=cc513cc9';
-import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=cc513cc9';
+import * as F from './faces.js?v=63e7d600';
+import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=63e7d600';
+import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=63e7d600';
+import { Bot, LEVELS } from './ai.js?v=63e7d600';
+import { View } from './view.js?v=63e7d600';
+import { sfx, wake, mute, isMuted } from './sound.js?v=63e7d600';
+import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=63e7d600';
+import { say, Record, reportText } from './words.js?v=63e7d600';
+import { lessons, HOLD } from './tutor.js?v=63e7d600';
+import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=63e7d600';
 
 const $ = (s) => document.querySelector(s), body = document.body;
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('sd-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('sd-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
@@ -89,7 +89,7 @@ class Table {
   }
   drawLesson() {
     const l = this.les; if (!l) return; if (l.el) { l.el.remove(); Object.assign(l, l.make() || {}); } const rich = (s) => s.split('**').map((x, i) => (i % 2 ? el('b', x) : x)), ok = btn(t('Got it'), '', () => this.unteach(true), 'go');
-    l.el = el('div.on.lesson', { role: 'dialog', 'aria-label': l.title }, el('p.ver', t('Tutorial')), el('h3', l.title), el('p', ...rich(l.text)), el('div.row', btn(t('Turn it off'), '', () => this.tutor(false)), ok)); l.el.classList.add(l.side ? 'r' : l.block ? 'c' : 't'); $('#hud').append(l.el); for (const m of l.els || []) m.remove(); l.els = (l.marks || []).map(() => el('div.mark')); $('#hud').append(...l.els); if (l.ring) $(l.ring)?.classList.add('ring'); if (l.block) ok.focus({ preventScroll: true });
+    l.el = el('div.on.lesson', { role: 'dialog', 'aria-label': l.title }, el('p.ver', t('Tutorial')), el('h3', l.title), el('p', ...rich(l.text)), el('div.row', btn(t('Turn it off'), '', () => this.tutor(false)), ok)); l.el.classList.add(l.side ? 'r' : l.block ? 'c' : 't'); $('#hud').append(l.el); for (const m of l.els || []) m.remove(); l.els = (l.marks || []).map(() => { const N = 'http://www.w3.org/2000/svg', v = document.createElementNS(N, 'svg'); v.setAttribute('class', 'mark'); for (let i = 0; i < 3; i++) v.append(document.createElementNS(N, 'path')); return v; }); $('#hud').append(...l.els); if (l.ring) $(l.ring)?.classList.add('ring'); if (l.block) ok.focus({ preventScroll: true });
   }
   unteach(read = false) { const l = this.les; if (!l) return; this.les = null; l.el && l.el.remove(); for (const m of l.els || []) m.remove(); body.classList.remove('teach'); for (const x of document.querySelectorAll('.ring')) x.classList.remove('ring'); if (l.block) { this.view.hl.clear(); if (!this.moving) this.view.home(); } l.done(read); if (read && !l.block) this.tip(); }
   /** On or off, in the middle of a game too. */
@@ -106,7 +106,7 @@ class Table {
   /** The computer's move. It gets the decisions made so far, and never looks at what you hold. */
   async think() {
     const g = this.game, n = g.log.length, can = () => !this.dead && !this.moving && this.game === g && g.log.length === n && g.want && g.want.p !== this.me; if (!can()) return;
-    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=cc513cc9', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
+    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=63e7d600', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
     if (!can()) return; if (!a || !g.act(a)) { a = this.bot.pick(g); if (!g.act(a)) return; } this.view.play(g.take());
   }
   get S() { return this.game.S; }
@@ -193,7 +193,7 @@ class Table {
 
   /* -------------------- the pointer */
   frame() {
-    if (this.les && this.les.els) this.les.els.forEach((m, i) => { const [k, p] = this.les.marks[i], f = k === 'day' ? F.dayPos : F.hpPos, [a, b] = k === 'day' ? [f(1), f(9)] : [f(28), f(1)], z = this.view.spot(p, 'hero').z, P = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => this.view.st.project([(a[0] + b[0]) / 2 + x * (Math.abs(b[0] - a[0]) / 2 + 9), 2, z + (a[1] + b[1]) / 2 + y * (Math.abs(b[1] - a[1]) / 2 + 9)])), X = P.map((q) => q[0]), Y = P.map((q) => q[1]); Object.assign(m.style, { left: Math.min(...X) + 'px', top: Math.min(...Y) + 'px', width: Math.max(...X) - Math.min(...X) + 'px', height: Math.max(...Y) - Math.min(...Y) + 'px' }); });
+    if (this.les && this.les.els) this.les.els.forEach((m, i) => { const [k, p] = this.les.marks[i], z = this.view.spot(p, 'hero').z, d = 'M' + F.trackEdge(k).map(([x, y]) => this.view.st.project([x, 1, z + y]).slice(0, 2).map((v) => v.toFixed(1)).join(' ')).join('L') + 'Z'; if (m.d !== d) { m.d = d; for (const q of m.children) q.setAttribute('d', d); } });
     const v = this.view, c = this.ui.chips; if (this.chipU != null) { const e = v.E.get(this.chipU); if (e) { const H = innerHeight, px = Math.min(470, Math.max(210, H * 0.5)), s = v.inHand(e), r = s.sx + px * 0.36 + 12, left = r + 214 > innerWidth - 190; c.style.left = (left ? s.sx - px * 0.36 - 222 : r) + 'px'; c.style.top = H - px * 0.62 - 6 + 'px'; } }
     if (this.aim && this.aim.from && this.mx) { const e = [...v.E.values()].find((x) => x.ref === this.aim.from), t = this.over2 && this.aim.map.has(this.over2.ref) ? v.pos(this.over2, 3) : v.st.ground(this.mx[0], this.mx[1], 3); if (e) v.arrow = { from: v.pos(e, 8), to: t, h: 46, c: this.aim.foes ? [1, 0.35, 0.15] : [0.45, 1, 0.5] }; } else v.arrow = null;
   }

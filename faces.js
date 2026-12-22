@@ -1,6 +1,6 @@
 /* Draws the card faces: Minimal Bold, the sun with tiny rays, a colour per type of card. */
-import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=cc513cc9';
-import { t, kw, lang } from './lang.js?v=cc513cc9';
+import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=63e7d600';
+import { t, kw, lang } from './lang.js?v=63e7d600';
 export const W = 512, H = 715;
 const GOLD = '#f5c542', RED = '#ff6b4a', GRN = '#6fe08a';
 const FOCUS = { jory: 0.68, bryn: 0.6, ansel: 0.52, corwin: 0.52, 'corwin-healed': 0.42, maren: 0.55, cutthroat: 0.6, fisher: 0.44, 'm-ghoul': 0.42, 'm-spider': 0.72, 'm-ogre': 0.5, 'm-eel': 0.52, militia: 0.55, oswin: 0.46, sunstone: 0.62, 'goblin-minion': 0.38, archer: 0.56, wolf: 0.32, stirge: 0.5, burn: 0.6, rider: 0.55, lantern: 0.52, tracks: 0.45, stolen: 0.5, forge: 0.5, 'guiding-bolt': 0.5, battleaxe: 0.45, scimitar: 0.62, 'wolf-pup': 0.62, 'loc-square': 0.4, 'loc-watch': 0.62, potion: 0.55, hoard: 0.45, 'holy-water': 0.55, 'm-stirges': 0.5, dawnbreak: 0.62 };
@@ -126,6 +126,13 @@ export function back(wild) {
 export const MAT = { w: 640, h: 108, slot: { deck: -172.5, weapon: -103.5, hero: -34.5, mist: 34.5, relic: 103.5, dis: 172.5 } };
 export const hpPos = (n) => { const i = 28 - Math.max(1, Math.min(28, n)); return [-305 + (i % 10) * 9.7, -31.5 + Math.floor(i / 10) * 9.7]; };
 export const dayPos = (n) => [-305 + (Math.max(1, Math.min(9, n)) - 1) * 10.8, 14];
+/** The outline around a track of the mat with its heading, as points with round corners, in the mat's own measures. */
+export function trackEdge(k) {
+  const all = Array.from({ length: k === 'day' ? 9 : 28 }, (_, i) => (k === 'day' ? dayPos : hpPos)(i + 1)), X = all.map((p) => p[0]), Y = all.map((p) => p[1]), r = 5, P = [];
+  const x0 = Math.min(...X) - 8.6, x1 = Math.max(...X) + (k === 'day' ? 10.2 : 8.6), y0 = Math.min(...Y) - 15, y1 = Math.max(...Y) + (k === 'day' ? 16 : 8);
+  for (const [cx, cy, a] of [[x1 - r, y0 + r, -90], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, 90], [x0 + r, y0 + r, 180]]) for (let i = 0; i <= 6; i++) { const t = (a + i * 15) * Math.PI / 180; P.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); }
+  return P;
+}
 export const stepPos = (i) => [216, -36 + i * 22];
 export function mat(fac) {
   const s = 4, k = document.createElement('canvas'); k.width = MAT.w * s; k.height = MAT.h * s; const c = k.getContext('2d'); c.scale(s, s);

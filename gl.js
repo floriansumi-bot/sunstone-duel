@@ -1,4 +1,4 @@
-import { MODEL } from './mesh.js?v=cc513cc9';
+import { MODEL } from './mesh.js?v=63e7d600';
 /* The table, drawn with WebGL2: a camera, lit cards that bend, soft shadows, drifting mist, particles, spell effects and bloom. */
 export const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const DEG = Math.PI / 180;
