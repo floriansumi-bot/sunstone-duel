@@ -1,9 +1,9 @@
 /* Turns what happens in the rules into what you see: every event of the engine has its own animation here. */
-import * as F from './faces.js?v=d157b3b5';
-import { BY_ID } from './cards.js?v=d157b3b5';
-import { Stage, lerp, clamp, DEG } from './gl.js?v=d157b3b5';
-import { sfx, wind } from './sound.js?v=d157b3b5';
-import { t as T, kw } from './lang.js?v=d157b3b5';
+import * as F from './faces.js?v=0f48df59';
+import { BY_ID } from './cards.js?v=0f48df59';
+import { Stage, lerp, clamp, DEG } from './gl.js?v=0f48df59';
+import { sfx, wind } from './sound.js?v=0f48df59';
+import { t as T, kw } from './lang.js?v=0f48df59';
 
 const Z = 208, A = 100, SL = F.MAT.slot, PI = Math.PI;
 const E = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, hop: (t) => Math.sin(t * PI) };
@@ -15,7 +15,7 @@ const T4 = [-325, 325, -262, 262], CAMS = {
   play: [T4, 47, 0, [0.02, 0.2, 0.01]], wait: [T4, 44, 0.03, [0.03, 0.19, 0.01]], night: [T4, 15, 0.05, [0.5, 0.02, 0.02], 44, 0.52], dawn: [T4, 16, -0.05, [0.48, 0.02, 0.02], 44, 0.5],
   foe: [[-215, 215, -262, 48], 80, 0, [0.03, 0.1, 0.02]], own: [[-215, 215, 52, 262], 80, 0, [0.04, 0.12, 0.02]], both: [[-250, 250, -262, 262], 82, 0, [0.02, 0.05, 0.02]], end: [T4, 22, 0.12, [0.4, 0.02, 0.02], 40, 0.4],
 };
-const KEEP = new Set('hit strike trap heal die buff redirect cond kw swing slain monster d20 mstrike quiet back discard aim win arrive power'.split(' '));
+const KEEP = new Set('hit strike watch hunt trap heal die buff redirect cond kw swing slain monster d20 mstrike quiet back discard aim win arrive power'.split(' '));
 const KIND = { hall: 1, kennel: 1, watch: 2 };
 /* what an ally fights with */
 const ARM = { roland: 'axe', bruna: 'axe', brute: 'axe', 'mire-ogre': 'club', 'goblin-warrior': 'axe', torchbearer: 'club', sedge: 'club' };
@@ -349,7 +349,7 @@ export class View {
   async on_level(e, ap) {
     const c = this.E.get(e.u), o = this.E.get(e.on), d = BY_ID[e.id]; if (!c) return; c.limbo = 1; if (e.p !== this.me) this.skin(c, e.id, false); c.home = null; const b = o ? { ...o.k } : null, p = o ? this.pos(o) : [0, 0, 0]; sfx('lift'); await this.fly(c, { dur: 0.35, to: () => this.show(0.5), held: 1, layer: 60, stay: 1 }); await this.wait(e.p === this.me ? 0.15 : 0.8);
     sfx('sigil'); this.fx(2, [p[0], 3, p[2]], 240, { dur: 1.3, orient: 'flat', c: [1, 0.82, 0.35], c2: [1, 1, 0.8], over: -1 }); if (b) await this.fly(c, { dur: 0.32, to: { ...b, spin: b.spin, y: 6 }, held: 0, ease: E.in, stay: 1 });
-    ap(); c.busy = 0; this.slam(c, 1.1, [1, 0.8, 0.35]); this.fx(6, [p[0], 120, p[2]], [150, 270], { dur: 1, orient: 'up', c: [1, 0.85, 0.4], c2: [1, 0.55, 0.2], over: 1 }); this.rise(p, 46, [1, 0.82, 0.35], { v: 110 }); this.float([p[0], 40, p[2]], T('Level Up'), 'gold big', 1.4); sfx('buff'); this.sheen(c); await this.wait(0.55);
+    ap(); c.busy = 0; this.slam(c, 1.1, [1, 0.8, 0.35]); this.fx(6, [p[0], 120, p[2]], [150, 270], { dur: 1, orient: 'up', c: [1, 0.85, 0.4], c2: [1, 0.55, 0.2], over: 1 }); this.rise(p, 46, [1, 0.82, 0.35], { v: 110 }); this.float([p[0], 40, p[2]], T('Rise'), 'gold big', 1.4); sfx('buff'); this.sheen(c); await this.wait(0.55);
   }
 
   solid(o) { const m = { r: [0, 0, 0], s: 1, a: 1, top: 1, ...o }; this.st.solids.push(m); return m; }
@@ -385,6 +385,14 @@ export class View {
     }
     this.jolt(t, RS(6), dz * 16 * pw, 0.4, 0.35 * pw); this.wait(0.2).then(() => { if (c.tok === tok) this.fly(c, { dur: 0.42 }); });
   }
+  /** An ally on watch hits the enemy that attacked its hero. */
+  async on_watch(e) {
+    const c = this.E.get(e.u), t = this.E.get(e.on); if (!c || !t) return; const p = this.pos(c), d = BY_ID[e.id], B = this.pos(t, 8), dz = Math.sign(B[2] - p[2]) || 1, beast = d.tribe === 'Beast', far = (d.kw || '').includes('ranged'), col = beast ? [1, 0.42, 0.18] : d.fac === 'H' ? [1, 0.82, 0.45] : [1, 0.45, 0.18], pw = clamp(e.n / 5, 0.55, 1.5);
+    this.float(this.pos(c, 40), T('On watch'), 'gold', 1.3); this.fx(2, [p[0], 4, p[2]], 170, { dur: 0.8, orient: 'flat', c: [0.5, 0.75, 1], c2: [1, 1, 0.9], over: 1 }); this.sheen(c, 0.5); sfx(far ? 'bow' : 'swing'); this.jolt(c, 0, dz * 26, 0.4, 0.3); await this.wait(0.16);
+    if (far) await this.shoot([p[0], 30, p[2]], B, { arrow: true, stick: 1, dur: 0.24, arc: 30, c: [1, 0.8, 0.5], c2: [0.85, 0.85, 0.8], n: 2 }); else { await this.weapon(beast ? 'claw' : ARM[d.id] || (d.tribe === 'Giant' ? 'club' : 'sword'), B, dz, col, clamp(0.8 + pw * 0.25, 0.9, 1.2)); if (beast) { sfx('claw'); this.fx(7, [B[0], 14, B[2]], 150, { dur: 0.5, orient: 'flat', c: col, over: 1, rot: 0.2 }); } else { sfx('steel'); this.fx(5, B, 160, { dur: 0.36, c: col, over: 1, rot: dz < 0 ? 0 : PI }); } } this.impact(B, pw);
+  }
+  /** The monster turns to whoever made noise. */
+  async on_hunt(e) { const m = this.of({ m: 1 }); if (!m || !e.loud) return; sfx('growl'); this.float(this.pos(m, 46), T('It follows the noise'), 'bad big', 1.5); this.pulse(m, 'flash', 0.6, 0.5); for (const p of e.ps) { const h = this.E.get('h' + p); if (h) this.fx(15, this.pos(h, 5), 210, { dur: 0.9, orient: 'flat', c: [1, 0.25, 0.12], over: 1 }); } await this.wait(0.7); }
   async on_swing(e, ap) {
     const w = this.E.get(e.u), t = this.of(e.r); if (!w || !t) return ap(); const h = this.pos(this.of({ h: e.p })), B = this.pos(t, 8), dz = Math.sign(B[2] - h[2]) || 1, arm = e.id === 'battleaxe' ? 'axe' : 'sword', col = arm === 'axe' ? [1, 0.8, 0.45] : [1, 0.45, 0.2]; this.focus(h, B, { el: 38, t: 0.45 }); sfx('lift'); this.sheen(w); this.pulse(w, 'flash', 0.5, 0.4);
     const m = this.solid({ m: arm, p: [w.k.x, 6, w.k.z], r: [-1.57, 0, 0], s: 0.9, glow: col.map((x) => x * 0.5) }); await this.tween(0.36, (v) => { m.p = [lerp(w.k.x, h[0], v), 10 + 60 * v, h[2]]; m.r = [-1.57 - v * 0.3, v * 6.28, 0]; }, E.out); await this.tween(0.2, (v) => { m.p = [lerp(h[0], B[0], v), lerp(70, 50, v), lerp(h[2], B[2] - dz * 80, v)]; m.r[0] = lerp(-1.87, -1.4, v); }, E.in); this.unsolid(m); sfx('swing');
@@ -392,7 +400,7 @@ export class View {
   }
   async on_trap(e, ap) {
     const c = this.E.get(e.u) || this.ent(e.u), a = this.E.get(e.on), i = e.p === this.me ? 0 : 1; c.limbo = 1; if (c.fresh) { c.fresh = 0; Object.assign(c.k, this.spot(e.p, 'mist', { flip: PI })); } this.skin(c, e.id, false); this.st.wellB[i] = 1.6; sfx('trap'); this.fx(8, this.pos(c, 10), 260, { dur: 1.1, c: [0.75, 0.84, 0.92], orient: 'flat' }); this.st.shake = 8;
-    if (!e.called) { this.banner(T('Trap!'), BY_ID[e.id].name, 'foe low', 1.6); await this.fly(c, { dur: 0.35, to: () => this.show(0.56), held: 1, layer: 60, stay: 1 }); this.sheen(c); await this.wait(0.75); }
+    if (!e.called) { this.banner(T('Snare!'), BY_ID[e.id].name, 'foe low', 1.6); await this.fly(c, { dur: 0.35, to: () => this.show(0.56), held: 1, layer: 60, stay: 1 }); this.sheen(c); await this.wait(0.75); }
     this.fly(c, { dur: 0.4, to: this.toDis(e), held: 0, arc: 30 }).then(() => { c.limbo = 0; this.kill(e.u); }); if (a) { const p = this.pos(a, 6);
       if (e.id === 'shield-faith') { this.guardUp([p[0], 0, p[2]], this.sd(1 - e.p), 0.8, [1, 0.75, 0.3]); this.fx(11, p, 210, { dur: 1.1, c: [1, 0.86, 0.45], over: 1 }); this.fx(0, p, 260, { dur: 0.6, c: [1, 0.85, 0.4], over: 1 }); await this.wait(0.2); } else { await this.spikes([p[0], 0, p[2]]); for (let n = 0; n < 4; n++) { sfx('bow'); this.shoot([p[0] + RS(180), 120, p[2] + RS(130)], [p[0] + RS(16), p[1], p[2] + RS(20)], { arrow: true, dur: 0.22, arc: 10, c: [1, 0.4, 0.2], c2: [0.8, 0.2, 0.1], n: 1 }); await this.wait(0.06); } await this.wait(0.18); this.fx(5, p, 170, { dur: 0.4, c: [1, 0.35, 0.15], over: 1 }); this.impact(p, 1); } }
     ap(); if (a) this.fly(a, { dur: 0.35 });
@@ -411,7 +419,7 @@ export class View {
   async on_hit(e, ap) {
     const t = this.of(e.r); if (!t) return ap(); const p = this.pos(t, 10), c = TY[e.typ || ''] || TY[''], hero = e.r.h !== undefined;
     if (!e.n) { this.fx(11, p, 130, { dur: 0.7, c: [0.6, 0.8, 1], over: 1 }); sfx('shield'); this.float([p[0], 34, p[2]], '0', '', 1); ap(); await this.wait(0.2); return; }
-    this.float([p[0] + RS(8), 36, p[2]], `\u2212${e.n}`, 'dmg' + (e.n >= 6 ? ' xl' : ''), 1.35); if (e.weak) this.float([p[0], 66, p[2] - 14], T('Weak to {x}', { x: T(e.typ) }), e.typ === 'Fire' ? 'fire' : 'gold', 1.4); this.pulse(t, 'flash', 0.75, 0.3);
+    this.float([p[0] + RS(8), 36, p[2]], `\u2212${e.n}`, 'dmg' + (e.n >= 6 ? ' xl' : ''), 1.35); if (e.weak) this.float([p[0], 66, p[2] - 14], T('Fears {x}', { x: T(e.typ) }), e.typ === 'Fire' ? 'fire' : 'gold', 1.4); this.pulse(t, 'flash', 0.75, 0.3);
     if (e.typ === 'Fire') { this.fx(3, [p[0], 32, p[2] + 14], [100, 110], { dur: 0.7, orient: 'up', c, c2: [0.9, 0.15, 0.02], over: 1 }); this.burst(p, 16, { c, up: 130, g: 0, turb: 100 }); } else if (e.typ === 'Radiant') { this.burst(p, 26, { c, up: 110, g: 30, size: 4 }); this.fx(1, p, 170, { dur: 0.5, c, over: 1 }); } else if (e.typ === 'Curse') { this.fx(4, [p[0], 20, p[2]], 130, { dur: 0.9, c: [0.4, 0.2, 0.7], over: 1 }); this.burst(p, 16, { c, g: 0 }); } else this.burst(p, 12, { c: [1, 0.3, 0.14], up: 90 });
     if (hero) { this.st.shake = Math.max(this.st.shake, 5 + e.n); sfx('hit', 0.6 + e.n * 0.07); if (e.r.h === this.me) this.st.hurt = clamp(0.35 + e.n * 0.07, 0, 1); this.jolt(t, RS(8), 6); if (e.n >= 7) this.st.ripple(p, 1); } else if (!this.ctx) sfx('hit', 0.5); ap(); await this.wait(this.next('hit') ? 0.09 : 0.3);
   }

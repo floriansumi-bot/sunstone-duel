@@ -1,8 +1,8 @@
 /* The computer opponent: tries legal moves on a copy of the game (rebuilt from its decisions).
    Easy looks one move ahead and is careless. Medium and hard plan a whole turn, then play out possible futures: 20 of them, or as many as fit in a second.
    It never looks at your hand, your deck or the card in your Mist. */
-import { BY_ID } from './cards.js?v=d157b3b5';
-import { replay, sunday, atkOf, hpOf, guards, canAttack, attackTargets, targets, levelTargets, powerTargets, canInvoke, canHide } from './engine.js?v=d157b3b5';
+import { BY_ID } from './cards.js?v=0f48df59';
+import { replay, sunday, atkOf, hpOf, guards, answerer, hunted, canAttack, attackTargets, targets, levelTargets, powerTargets, canInvoke, canHide } from './engine.js?v=0f48df59';
 
 const allyVal = (S, p, a) => {
   const at = atkOf(S, p, a), h = hpOf(a), k = a.kw; let v = 1 + at * 1.05 + Math.min(h, 12) * 0.75;
@@ -22,7 +22,7 @@ export function value(g, me) {
   }
   if (S.mon) {
     const c = BY_ID[S.mon.id];
-    for (const p of [0, 1]) if (S.p[p].hp >= S.p[1 - p].hp) { let x = c.atk * 0.55; if (c.kw !== 'flying' && S.p[p].b.some(guards)) x *= 0.55; if (S.p[p].hp <= c.atk) x += 6; s += (p === me ? -1 : 1) * x * 0.8; }
+    for (const p of hunted(S)) { let x = c.atk * 0.55; if (c.kw !== 'flying' && S.p[p].b.some(guards)) x *= 0.55; if (S.p[p].hp <= c.atk) x += 6; s += (p === me ? -1 : 1) * x * 0.8; }
     const o = S.p[1 - me]; let pot = 2 + (o.weapon ? o.weapon.atk : 0); for (const a of o.b) if (!a.prone && a.id !== 'ysolde-captive') pot += atkOf(S, 1 - me, a);
     if (pot >= S.mon.hp) s -= TIER[c.tier] * 0.45;
   }
@@ -147,11 +147,11 @@ function quick(g) {
     if (b >= 0) { const t = targets(S, p, q.hand[b].id); return t.length > 1 ? `i${b}.${target(S, p, t, q.hand[b].id)}` : 'i' + b; } if (q.inv > 0) return 'r';
   }
   if (!q.leveled) for (let i = 0; i < q.hand.length; i++) { const t = levelTargets(S, p, q.hand[i].id); if (t.length) return `l${i}.${t[0]}`; }
-  for (let i = 0; i < q.b.length; i++) { const a = q.b[i]; if (!canAttack(S, p, a)) continue; const t = fight(S, p, attackTargets(S, p, a.kw.includes('flying')), atkOf(S, p, a), hpOf(a), a.kw.includes('ranged')); if (t) return `a${i}.${t}`; }
+  for (let i = 0; i < q.b.length; i++) { const a = q.b[i]; if (!canAttack(S, p, a)) continue; const t = fight(S, p, attackTargets(S, p, a.kw.includes('flying')), atkOf(S, p, a), hpOf(a), a.kw.includes('ranged'), a); if (t) return `a${i}.${t}`; }
   if (q.weapon && !q.wused) { const t = fight(S, p, attackTargets(S, p, false), q.weapon.atk, q.hp - 4, false); if (t) return 'w' + t; } return 'e';
 }
-function fight(S, p, o, at, hp, ranged) {
-  const e = S.p[1 - p]; let b = null, bv = -1; for (const t of o) { let v; if (t === 'X') v = e.hp <= at ? 99 : 2 + at * 0.75 + (e.hp < 14 ? 1.5 : 0); else { const m = t === 'M', f = m ? S.mon : e.b[+t[1]], h = m ? f.hp : hpOf(f), back = ranged ? 0 : m ? BY_ID[f.id].atk : atkOf(S, 1 - p, f), kill = at >= h, die = back >= hp, w = m ? 6 : 1 + atkOf(S, 1 - p, f) + h * 0.5; v = kill ? w + 2.5 - (die ? at + hp * 0.4 : 0) * 0.8 : m ? -1 : Math.min(at, h) * 0.55 - (die ? at + 1 : 0); } if (v > bv) { bv = v; b = t; } } return b;
+function fight(S, p, o, at, hp, ranged, who) {
+  const e = S.p[1 - p]; let b = null, bv = -1; for (const t of o) { let v; if (t === 'X') { const w = who && answerer(S, 1 - p, who), back = w ? atkOf(S, 1 - p, w) : 0; v = e.hp <= at ? 99 : 1.4 + at * 0.75 + (e.hp < 14 ? 1.5 : 0) - (back ? (back >= hp ? at + hp * 0.4 : back * 0.5) * 0.8 : 0); } else { const m = t === 'M', f = m ? S.mon : e.b[+t[1]], h = m ? f.hp : hpOf(f), back = ranged ? 0 : m ? BY_ID[f.id].atk : atkOf(S, 1 - p, f), kill = at >= h, die = back >= hp, w = m ? 6 : 1 + atkOf(S, 1 - p, f) + h * 0.5; v = kill ? w + 2.5 - (die ? at + hp * 0.4 : 0) * 0.8 : m ? -1 : Math.min(at, h) * 0.55 - (die ? at + 1 : 0); } if (v > bv) { bv = v; b = t; } } return b;
 }
 function target(S, p, o, id) {
   const e = S.p[1 - p], q = S.p[p], n = { 'sacred-flame': 4, 'guiding-bolt': 5, arrows: 4, 'holy-water': 2, 'corwin-healed': 3, torchbearer: 2, crownguard: 3, 'mire-ogre': 3 }[id] || 0; let b = o[0], bv = -99;

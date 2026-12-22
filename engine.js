@@ -1,7 +1,7 @@
-/* Sunstone Duel rules v0.4, following the rules sheet and the printed cards.
+/* Sunstone Duel rules v0.5, following the rules sheet and the printed cards.
    A game is a generator that stops whenever a player has to decide something; Game wraps it.
    Same seed + same decisions = same game on both computers, so only decisions travel over the network. */
-import { BY_ID, HEROES, LOCATIONS, MONSTERS, starter } from './cards.js?v=d157b3b5';
+import { BY_ID, HEROES, LOCATIONS, MONSTERS, starter } from './cards.js?v=0f48df59';
 
 export const BOARD = 5, HAND = 7;
 const has = (a, k) => a.kw.includes(k);
@@ -17,7 +17,13 @@ export const atkOf = (S, p, a) => {
   return Math.max(0, v);
 };
 export const hpOf = (a) => a.max - a.dmg;
-export const guards = (a) => has(a, 'guard') && !a.prone && !has(a, 'hidden');
+/* An upright ally is on watch: it hits an enemy ally that attacks its hero. While a Guard is upright, enemies can't attack its hero at all. */
+export const watching = (a) => !a.exh && !a.prone && !has(a, 'hidden');
+export const guards = (a) => has(a, 'guard') && watching(a);
+/** Who answers when enemy ally `a` attacks the hero of player p: the ally on watch with the most Attack, or null. */
+export const answerer = (S, p, a) => { if (has(a, 'flying')) return null; let t = null; for (const b of S.p[p].b) if (watching(b) && (!has(a, 'ranged') || has(b, 'ranged')) && atkOf(S, p, b) > (t ? atkOf(S, p, t) : 0)) t = b; return t; };
+/** The seats the monster goes for: whoever attacked the enemy hero since last night, or else the healthier hero (both on a tie). */
+export const hunted = (S) => { const o = S.order, loud = o.filter((p) => S.p[p].loud); if (loud.length) return loud; const [f, g] = o, d = S.p[f].hp - S.p[g].hp; return d ? [d > 0 ? f : g] : [f, g]; };
 export const canAttack = (S, p, a) => !a.exh && !a.prone && !has(a, 'noattack') && (!a.fresh || has(a, 'swift')) && atkOf(S, p, a) > 0;
 export const isBluff = (S, p) => { const m = S.p[p].mist; return !!m && BY_ID[m.id].kind !== 'trap' && BY_ID[m.id].cost > Math.max(m.day, sunday(S, p)); };
 /* targets: E0-4 enemy ally, M monster, X enemy hero, A0-4 own ally, H own hero, W own weapon */
@@ -32,7 +38,7 @@ export function targets(S, p, id, self = null) {
 }
 export function attackTargets(S, p, flying) {
   const e = S.p[1 - p], gd = !flying && e.b.some(guards), o = [];
-  e.b.forEach((a, i) => { if (!has(a, 'hidden') && (!gd || guards(a))) o.push('E' + i); });
+  e.b.forEach((a, i) => { if (!has(a, 'hidden')) o.push('E' + i); });
   if (!gd) o.push('X');
   if (S.mon) o.push('M');
   return o;
@@ -72,7 +78,7 @@ export class Game {
       opts, turn: 0, round: 0, phase: 'setup', cur: 0, order: [0, 1], loc: null, wilds: [], mon: null, over: false, win: null, uid: 200,
       p: [0, 1].map((s) => {
         const h = BY_ID[heroes[s]], deck = ((cfg.decks && cfg.decks[s]) || starter(h.fac)).filter((id) => opts.mist || BY_ID[id].kind !== 'trap');
-        return { hero: h.id, hp: h.hp, maxhp: h.hp, day: 0, inv: 0, extra: 0, bonus: 0, redir: 0, leveled: 0, wused: 0, weapon: null, relic: null, mist: null, b: [], hand: [], deck: deck.map((id) => ({ u: u++, id })), dis: [], bty: [] };
+        return { hero: h.id, hp: h.hp, maxhp: h.hp, day: 0, inv: 0, extra: 0, bonus: 0, redir: 0, leveled: 0, wused: 0, loud: 0, weapon: null, relic: null, mist: null, b: [], hand: [], deck: deck.map((id) => ({ u: u++, id })), dis: [], bty: [] };
       }),
     };
     this.pend = null;
@@ -90,7 +96,7 @@ export class Game {
     return {
       cur: S.cur, phase: S.phase, round: S.round, loc: S.loc, mon: S.mon && { ...S.mon }, next: S.wilds.length ? S.wilds[S.wilds.length - 1] : null, wilds: S.wilds.length, over: S.over, win: S.win,
       p: S.p.map((q, p) => ({
-        hero: q.hero, hp: q.hp, maxhp: q.maxhp, day: q.day, sun: sunday(S, p), inv: q.inv, extra: q.extra, leveled: q.leveled, redir: q.redir, deck: q.deck.length, dis: q.dis.length, top: q.dis.length ? q.dis[q.dis.length - 1].id : null, bty: q.bty.slice(),
+        hero: q.hero, hp: q.hp, maxhp: q.maxhp, day: q.day, sun: sunday(S, p), inv: q.inv, extra: q.extra, leveled: q.leveled, redir: q.redir, loud: q.loud, deck: q.deck.length, dis: q.dis.length, top: q.dis.length ? q.dis[q.dis.length - 1].id : null, bty: q.bty.slice(),
         mist: q.mist && { ...q.mist }, weapon: q.weapon && { ...q.weapon }, relic: q.relic && { ...q.relic }, wused: q.wused, hand: q.hand.map((c) => ({ ...c })),
         b: q.b.map((a) => ({ u: a.u, id: a.id, atk: atkOf(S, p, a), base: BY_ID[a.id].atk, hp: hpOf(a), max: a.max, bmax: BY_ID[a.id].hp, dmg: a.dmg, kw: a.kw.slice(), exh: a.exh, fresh: a.fresh, prone: a.prone, helped: a.helped })),
       })),
@@ -140,13 +146,13 @@ export class Game {
   hurtAlly(p, a, n, typ) {
     if (n <= 0) { this.ev('hit', { r: { u: a.u }, n: 0 }); return; }
     const weak = typ && BY_ID[a.id].weak === typ;
-    if (weak) n *= 2;
+    if (weak) n += 2;
     a.dmg += n; this.ev('hit', { r: { u: a.u }, n, typ, weak });
   }
   hurtMon(by, n, typ, attack) {
     const S = this.S, m = S.mon; if (!m) return;
     const c = BY_ID[m.id], weak = typ && c.weak === typ;
-    if (weak) n *= 2;
+    if (weak) n += 2;
     if (attack && m.id === 'm-sentry') n--;
     if (n <= 0) { this.ev('hit', { r: { m: 1 }, n: 0 }); return; }
     m.hp -= n; this.ev('hit', { r: { m: 1 }, n, typ, weak });
@@ -391,8 +397,10 @@ export class Game {
       if (hpOf(a) <= 0) { this.sweep(); return; }
     }
     if (t === 'X') {
+      const w = answerer(S, 1 - p, a), back = w ? atkOf(S, 1 - p, w) : 0; q.loud = 1;
       this.ev('strike', { u: a.u, r: { h: 1 - p } });
-      yield* this.hitHero(1 - p, at, 'ally');
+      yield* this.hitHero(1 - p, at, 'ally'); if (S.over) return;
+      if (w) { this.ev('watch', { p: 1 - p, u: w.u, id: w.id, on: a.u, n: back }); this.hurtAlly(p, a, back, ''); if (w.id === 'stirge') this.healHero(1 - p, 1); }
     } else if (t === 'M') {
       const m = S.mon, back = BY_ID[m.id].atk; this.ev('strike', { u: a.u, r: { m: 1 } });
       this.hurtMon(p, at, '', true); if (!has(a, 'ranged')) this.hurtAlly(p, a, back, '');
@@ -418,7 +426,7 @@ export class Game {
     const S = this.S, q = S.p[p], e = S.p[1 - p], w = q.weapon; q.wused = 1; w.uses--;
     const at = w.atk, id = w.id;
     this.ev('swing', { p, u: w.u, id, r: this.ref(p, t) });
-    if (t === 'X') yield* this.hitHero(1 - p, at);
+    if (t === 'X') { q.loud = 1; yield* this.hitHero(1 - p, at); }
     else if (t === 'M') { const back = BY_ID[S.mon.id].atk; this.hurtMon(p, at, '', true); this.hurtHero(p, back, 'monster'); } else {
       const f = e.b[+t[1]], back = atkOf(S, 1 - p, f); this.hurtAlly(1 - p, f, at + (id === 'scimitar' ? 1 : 0), '');
       if (hpOf(f) > 0 && id === 'battleaxe') this.prone(1 - p, f);
@@ -458,8 +466,8 @@ export class Game {
     this.ev('night');
     if (!S.mon) { if (!S.wilds.length) { this.ev('quiet'); return; } const id = S.wilds.pop(), c = BY_ID[id]; S.mon = { u: S.uid++, id, atk: c.atk, hp: c.hp, max: c.hp }; this.ev('monster', { u: S.mon.u, id }); } else if (S.mon.id === 'm-troll' && S.mon.hp < S.mon.max) { const n = Math.min(2, S.mon.max - S.mon.hp); S.mon.hp += n; this.ev('heal', { r: { m: 1 }, n }); }
     const d = 1 + r.n(20); this.ev('d20', { n: d });
-    if (d === 1) return;
-    const [f, g] = S.order, hf = S.p[f].hp, hg = S.p[g].hp, hit = hf === hg ? [f, g] : hf > hg ? [f] : [g];
+    if (d === 1) { for (const q of S.p) q.loud = 0; return; }
+    const hit = hunted(S); this.ev('hunt', { ps: hit, loud: S.p.some((q) => q.loud) }); for (const q of S.p) q.loud = 0;
     this.hold = hit.length > 1;
     for (const p of hit) if (S.mon) yield* this.strike(p, d === 20 ? 2 : 1);
     if (this.hold) { this.hold = false; const a = S.p[0].hp <= 0, b = S.p[1].hp <= 0; if (a || b) this.end(a && b ? -1 : a ? 1 : 0); }

@@ -1,6 +1,6 @@
 /* Draws the card faces: Minimal Bold, the sun with tiny rays, a colour per type of card. */
-import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=d157b3b5';
-import { t, kw, lang } from './lang.js?v=d157b3b5';
+import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=0f48df59';
+import { t, kw, lang } from './lang.js?v=0f48df59';
 export const W = 512, H = 715;
 const GOLD = '#f5c542', RED = '#ff6b4a', GRN = '#6fe08a';
 const FOCUS = { jory: 0.68, bryn: 0.6, ansel: 0.52, corwin: 0.52, 'corwin-healed': 0.42, maren: 0.55, cutthroat: 0.6, fisher: 0.44, 'm-ghoul': 0.42, 'm-spider': 0.72, 'm-ogre': 0.5, 'm-eel': 0.52, militia: 0.55, oswin: 0.46, sunstone: 0.62, 'goblin-minion': 0.38, archer: 0.56, wolf: 0.32, stirge: 0.5, burn: 0.6, rider: 0.55, lantern: 0.52, tracks: 0.45, stolen: 0.5, forge: 0.5, 'guiding-bolt': 0.5, battleaxe: 0.45, scimitar: 0.62, 'wolf-pup': 0.62, 'loc-square': 0.4, 'loc-watch': 0.62, potion: 0.55, hoard: 0.45, 'holy-water': 0.55, 'm-stirges': 0.5, dawnbreak: 0.62 };
@@ -53,7 +53,7 @@ function art(c, id, x, y, w, h, hero) {
 }
 function fade(c, y0, y1, col = '9,9,11') { const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, `rgba(${col},0)`); g.addColorStop(0.55, `rgba(${col},.82)`); g.addColorStop(1, `rgba(${col},1)`); c.fillStyle = g; c.fillRect(0, y0, W, H - y0); }
 function fit(c, t, font, size, max) { let s = size; do { c.font = font.replace('$', s); s -= 1; } while (c.measureText(t).width > max && s > 12); return s + 1; }
-const KIND = { ally: 'Ally', spell: 'Spell', trap: 'Trap', weapon: 'Weapon', relic: 'Relic', token: 'Token', location: 'Location', monster: 'Monster' };
+const KIND = { ally: 'Ally', spell: 'Spell', trap: 'Snare', weapon: 'Weapon', relic: 'Relic', token: 'Token', location: 'Location', monster: 'Monster' };
 const TYPE = { ally: '#7cc6ff', spell: '#c9a0ff', trap: '#ff86bd', weapon: '#ffa25e', relic: '#ffd54a', location: '#8edb8a', monster: '#ff6a5e', token: '#b4c6d6' };
 const ACC = { H: '#8fc4e8', R: '#ff8a5c', N: '#d9c9a3', W: '#8fe0b8' };
 
@@ -76,10 +76,10 @@ export function face(id, { board = false, st = null, canvas = null, hp = null } 
   if (!board) {
     const type = d.kind === 'monster' ? `${t('Monster')} \u00b7 ${t('Tier')} ${'I'.repeat(d.tier)}` : t(KIND[d.kind]) + (d.tribe && d.tribe !== KIND[d.kind] ? ' \u2014 ' + t(d.tribe) : '');
     c.font = '700 20px Cardo'; c.letterSpacing = '2px'; c.fillStyle = TYPE[d.kind]; c.fillText(type.toUpperCase(), 28, y + 29); c.letterSpacing = '0px';
-    if (d.weak) { c.font = '700 17px Cardo'; const wk = t('Weak to {x}', { x: t(d.weak) }); c.fillStyle = d.weak === 'Fire' ? '#ff8b4d' : '#ffe08a'; c.fillText(wk, W - 28 - c.measureText(wk).width, y + 29); }
+    if (d.weak) { c.font = '700 17px Cardo'; const wk = t('Fears {x}', { x: t(d.weak) }); c.fillStyle = d.weak === 'Fire' ? '#ff8b4d' : '#ffe08a'; c.fillText(wk, W - 28 - c.measureText(wk).width, y + 29); }
     const stat = d.atk != null || d.kind === 'weapon', top = y + 46, bot = stat ? H - 84 : H - 26; let size = 31, L, F, tot; const flav = typo(d.flavor || '');
     const px = 28, wid = W - px * 2;
-    const body = [d.levelup ? `**${t('Level Up on {x}.', { x: d.levelup })}**` : '', d.text, d.bounty ? `**${t('Bounty:')}** ` + (lang() === 'fr' ? d.bounty[0].toLowerCase() + d.bounty.slice(1) : d.bounty) : ''].filter(Boolean).join('\n');
+    const body = [d.levelup ? `**${t('Rises from {x}.', { x: d.levelup })}**` : '', d.text, d.bounty ? `**${t('Bounty:')}** ` + (lang() === 'fr' ? d.bounty[0].toLowerCase() + d.bounty.slice(1) : d.bounty) : ''].filter(Boolean).join('\n');
     for (;;) { L = body ? layout(c, body, size, wid) : []; F = layout(c, flav, size * 0.84, wid, 'Crimson', 'italic'); tot = L.length * size * 1.16 + (F.length ? 8 + F.length * size * 0.84 * 1.14 : 0); if (tot <= bot - top || size < 15) break; size -= 1; }
     let ty = top;
     ty += size * 0.86;
@@ -110,7 +110,7 @@ function hero(c, d, board, hp) {
     c.font = 'italic 24px Cardo'; c.fillStyle = GOLD; c.fillText(typo(d.sub), 28, y + 30); y += 62;
     let fs = 25; const tall = (s) => [d.power, d.trait].reduce((n, [h, x]) => n + 27 + layout(c, `**${h}.** ${x}`, s, W - 56).length * s * 1.16 + 6, y); while (fs > 17 && tall(fs) > H - 8) fs--;
     const part = (h, x, tag) => { c.font = '700 18px Cardo'; c.letterSpacing = '1.5px'; c.fillStyle = '#fff'; c.fillText(tag.toUpperCase(), 28, y); c.letterSpacing = '0px'; y += 27; const L = layout(c, `**${h}.** ${x}`, fs, W - 56); y = paint(c, L, 28, y, fs, fs * 1.16, '#ececec', '', '#fff') + 6; };
-    part(d.power[0], d.power[1], t('Hero power, instead of invoking')); part(d.trait[0], d.trait[1], t('Trait'));
+    part(d.power[0], d.power[1], t('Skill, instead of invoking')); part(d.trait[0], d.trait[1], t('Trait'));
     c.font = '700 64px Cardo'; c.shadowColor = '#000'; c.shadowBlur = 14; c.fillStyle = GRN; const w = c.measureText(v).width; c.fillText(v, W - 26 - w, 70); c.shadowBlur = 0;
   }
   rr(c, 1.5, 1.5, W - 3, H - 3, 21); c.lineWidth = 3; c.strokeStyle = ACC[d.fac] + '66'; c.stroke();
@@ -124,7 +124,7 @@ export function back(wild) {
 }
 /** The player mat: health track, day track, the turn, and a place for each card. Units: millimetres. */
 export const MAT = { w: 640, h: 108, slot: { deck: -172.5, weapon: -103.5, hero: -34.5, mist: 34.5, relic: 103.5, dis: 172.5 } };
-export const hpPos = (n) => { const i = 30 - Math.max(1, Math.min(30, n)); return [-305 + (i % 10) * 9.7, -31.5 + Math.floor(i / 10) * 9.7]; };
+export const hpPos = (n) => { const i = 28 - Math.max(1, Math.min(28, n)); return [-305 + (i % 10) * 9.7, -31.5 + Math.floor(i / 10) * 9.7]; };
 export const dayPos = (n) => [-305 + (Math.max(1, Math.min(9, n)) - 1) * 10.8, 14];
 export const stepPos = (i) => [216, -36 + i * 22];
 export function mat(fac) {
@@ -138,7 +138,7 @@ export function mat(fac) {
   const lbl = (s, x, y) => { c.font = '700 4.3px Cardo'; c.letterSpacing = '.7px'; c.fillStyle = '#d9ad4c'; c.textAlign = 'left'; c.fillText(s.toUpperCase(), x, y); c.letterSpacing = '0px'; };
   lbl(t('Hero health'), -309, -39); c.textBaseline = 'middle';
   const bead = (n, x, y, r, gold) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = gold ? 'rgba(240,185,58,.2)' : 'rgba(0,0,0,.28)'; c.fill(); c.lineWidth = 0.42; c.strokeStyle = gold ? '#f0b93a' : 'rgba(217,173,76,.75)'; c.stroke(); c.font = `700 ${r * 0.98}px Cardo`; c.textAlign = 'center'; c.fillStyle = '#efe0ba'; c.fillText(n, x, y + 0.25); };
-  for (let n = 30; n >= 1; n--) { const [x, y] = hpPos(n); bead(n, x, y, 4.2); }
+  for (let n = 28; n >= 1; n--) { const [x, y] = hpPos(n); bead(n, x, y, 4.2); }
   c.textBaseline = 'alphabetic'; lbl(t('Your day'), -309, 5.6); c.textBaseline = 'middle';
   for (let n = 1; n <= 9; n++) { const [x, y] = dayPos(n); bead(n + (n === 9 ? '+' : ''), x, y, 4.8, true); }
   c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillStyle = '#b9a170'; small(t('The highest sun power you can invoke'), 'italic $px Crimson', 5, 102, -309, 27); c.font = '700 6.2px Cardo'; c.letterSpacing = '1.3px'; c.fillStyle = '#e9cf8c'; c.fillText('OPEN QUEST', -309, 40); c.fillText('SUNSTONE DUEL', -309, 48); c.letterSpacing = '0px';
@@ -147,7 +147,7 @@ export function mat(fac) {
     if (n === 'mist') { g = c.createRadialGradient(x, 6, 2, x, 6, 44); g.addColorStop(0, 'rgba(170,200,225,.3)'); g.addColorStop(1, 'rgba(170,200,225,0)'); c.fillStyle = g; c.fill(); }
     c.stroke(); c.setLineDash([]); c.font = '700 5.4px Cardo'; c.letterSpacing = '1px'; c.textAlign = 'center'; c.fillStyle = n === 'mist' ? 'rgba(205,226,242,.85)' : 'rgba(233,217,178,.65)'; c.fillText(t(s0).toUpperCase(), x + 0.5, 38); c.letterSpacing = '0px';
   }
-  const steps = [['Dawn', 'Day up by 1. Allies upright. Turn over your', 'Mist card. Take your Bounty. Draw a card.'], ['Day: choose one', 'Invoke, hide, rest and draw, or hero power.', 'Free: attack, one Level Up, call the Mist.'], ['Dusk', 'Discard down to 7 cards.', ''], ['Night', 'After both turns, from day 2. The monster', 'strikes the player with more health.']];
+  const steps = [['Dawn', 'Day up by 1. Allies upright. Turn over your', 'Mist card. Take your Bounty. Draw a card.'], ['Day: choose one', 'Invoke, hide, rest and draw, or use your skill.', 'Free: attack, let one ally rise, call the Mist.'], ['Dusk', 'Discard down to 7 cards.', ''], ['Night', 'After both turns, from day 2. The monster', 'strikes whoever attacked the enemy hero.']];
   steps.forEach(([a, b, d], i) => { a = t(a); b = t(b); d = d && t(d); const [x, y] = stepPos(i); c.fillStyle = 'rgba(217,173,76,.35)'; c.fillRect(x - 1, y - 7.4, 98, 0.25); c.textAlign = 'left'; c.font = '700 5.2px Cardo'; c.letterSpacing = '.8px'; c.fillStyle = '#e9cf8c'; c.fillText(a.toUpperCase(), x, y - 1.4); c.letterSpacing = '0px'; c.fillStyle = '#e0d1ad'; small(b, '$px Crimson', 4.9, 97, x, y + 4.6); if (d) small(d, '$px Crimson', 4.9, 97, x, y + 10); });
   return k;
 }

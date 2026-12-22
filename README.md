@@ -1,6 +1,6 @@
 # Sunstone Duel
 
-A two-player card game in the browser: Open Quest, rules and cards v0.4.
+A two-player card game in the browser: Open Quest, rules and cards v0.5.
 
 **Play:** https://floriansumi-bot.github.io/sunstone-duel/
 

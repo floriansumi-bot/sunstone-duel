@@ -1,7 +1,7 @@
 /* Playing with a friend. Each player keeps publishing its whole state (hero, and every decision it made so far),
    so a lost message or a dropped connection repairs itself with the next one.
    Two roads: the artifact's own room when this page runs inside Claude, otherwise public MQTT relays over secure WebSocket. */
-export const PROTO = 'sd-0.4-1';
+export const PROTO = 'sd-0.5-1';
 const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rnd = (n) => { const a = new Uint32Array(n); crypto.getRandomValues(a); return a; };
 export const newCode = () => [...rnd(5)].map((x) => ABC[x % ABC.length]).join('');
