@@ -1,9 +1,9 @@
 /* Turns what happens in the rules into what you see: every event of the engine has its own animation here. */
-import * as F from './faces.js?v=0f48df59';
-import { BY_ID } from './cards.js?v=0f48df59';
-import { Stage, lerp, clamp, DEG } from './gl.js?v=0f48df59';
-import { sfx, wind } from './sound.js?v=0f48df59';
-import { t as T, kw } from './lang.js?v=0f48df59';
+import * as F from './faces.js?v=cc513cc9';
+import { BY_ID } from './cards.js?v=cc513cc9';
+import { Stage, lerp, clamp, DEG } from './gl.js?v=cc513cc9';
+import { sfx, wind } from './sound.js?v=cc513cc9';
+import { t as T, kw } from './lang.js?v=cc513cc9';
 
 const Z = 208, A = 100, SL = F.MAT.slot, PI = Math.PI;
 const E = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, hop: (t) => Math.sin(t * PI) };
@@ -419,7 +419,7 @@ export class View {
   async on_hit(e, ap) {
     const t = this.of(e.r); if (!t) return ap(); const p = this.pos(t, 10), c = TY[e.typ || ''] || TY[''], hero = e.r.h !== undefined;
     if (!e.n) { this.fx(11, p, 130, { dur: 0.7, c: [0.6, 0.8, 1], over: 1 }); sfx('shield'); this.float([p[0], 34, p[2]], '0', '', 1); ap(); await this.wait(0.2); return; }
-    this.float([p[0] + RS(8), 36, p[2]], `\u2212${e.n}`, 'dmg' + (e.n >= 6 ? ' xl' : ''), 1.35); if (e.weak) this.float([p[0], 66, p[2] - 14], T('Fears {x}', { x: T(e.typ) }), e.typ === 'Fire' ? 'fire' : 'gold', 1.4); this.pulse(t, 'flash', 0.75, 0.3);
+    this.float([p[0] + RS(8), 36, p[2]], `\u2212${e.n}`, 'dmg' + (e.n >= 6 ? ' xl' : ''), 1.35); if (e.weak) this.float([p[0], 66, p[2] - 14], T('Fears ' + e.typ), e.typ === 'Fire' ? 'fire' : 'gold', 1.4); this.pulse(t, 'flash', 0.75, 0.3);
     if (e.typ === 'Fire') { this.fx(3, [p[0], 32, p[2] + 14], [100, 110], { dur: 0.7, orient: 'up', c, c2: [0.9, 0.15, 0.02], over: 1 }); this.burst(p, 16, { c, up: 130, g: 0, turb: 100 }); } else if (e.typ === 'Radiant') { this.burst(p, 26, { c, up: 110, g: 30, size: 4 }); this.fx(1, p, 170, { dur: 0.5, c, over: 1 }); } else if (e.typ === 'Curse') { this.fx(4, [p[0], 20, p[2]], 130, { dur: 0.9, c: [0.4, 0.2, 0.7], over: 1 }); this.burst(p, 16, { c, g: 0 }); } else this.burst(p, 12, { c: [1, 0.3, 0.14], up: 90 });
     if (hero) { this.st.shake = Math.max(this.st.shake, 5 + e.n); sfx('hit', 0.6 + e.n * 0.07); if (e.r.h === this.me) this.st.hurt = clamp(0.35 + e.n * 0.07, 0, 1); this.jolt(t, RS(8), 6); if (e.n >= 7) this.st.ripple(p, 1); } else if (!this.ctx) sfx('hit', 0.5); ap(); await this.wait(this.next('hit') ? 0.09 : 0.3);
   }

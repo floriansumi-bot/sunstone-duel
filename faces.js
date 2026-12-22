@@ -1,6 +1,6 @@
 /* Draws the card faces: Minimal Bold, the sun with tiny rays, a colour per type of card. */
-import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=0f48df59';
-import { t, kw, lang } from './lang.js?v=0f48df59';
+import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=cc513cc9';
+import { t, kw, lang } from './lang.js?v=cc513cc9';
 export const W = 512, H = 715;
 const GOLD = '#f5c542', RED = '#ff6b4a', GRN = '#6fe08a';
 const FOCUS = { jory: 0.68, bryn: 0.6, ansel: 0.52, corwin: 0.52, 'corwin-healed': 0.42, maren: 0.55, cutthroat: 0.6, fisher: 0.44, 'm-ghoul': 0.42, 'm-spider': 0.72, 'm-ogre': 0.5, 'm-eel': 0.52, militia: 0.55, oswin: 0.46, sunstone: 0.62, 'goblin-minion': 0.38, archer: 0.56, wolf: 0.32, stirge: 0.5, burn: 0.6, rider: 0.55, lantern: 0.52, tracks: 0.45, stolen: 0.5, forge: 0.5, 'guiding-bolt': 0.5, battleaxe: 0.45, scimitar: 0.62, 'wolf-pup': 0.62, 'loc-square': 0.4, 'loc-watch': 0.62, potion: 0.55, hoard: 0.45, 'holy-water': 0.55, 'm-stirges': 0.5, dawnbreak: 0.62 };
@@ -76,7 +76,7 @@ export function face(id, { board = false, st = null, canvas = null, hp = null } 
   if (!board) {
     const type = d.kind === 'monster' ? `${t('Monster')} \u00b7 ${t('Tier')} ${'I'.repeat(d.tier)}` : t(KIND[d.kind]) + (d.tribe && d.tribe !== KIND[d.kind] ? ' \u2014 ' + t(d.tribe) : '');
     c.font = '700 20px Cardo'; c.letterSpacing = '2px'; c.fillStyle = TYPE[d.kind]; c.fillText(type.toUpperCase(), 28, y + 29); c.letterSpacing = '0px';
-    if (d.weak) { c.font = '700 17px Cardo'; const wk = t('Fears {x}', { x: t(d.weak) }); c.fillStyle = d.weak === 'Fire' ? '#ff8b4d' : '#ffe08a'; c.fillText(wk, W - 28 - c.measureText(wk).width, y + 29); }
+    if (d.weak) { c.font = '700 17px Cardo'; const wk = t('Fears ' + d.weak); c.fillStyle = d.weak === 'Fire' ? '#ff8b4d' : '#ffe08a'; c.fillText(wk, W - 28 - c.measureText(wk).width, y + 29); }
     const stat = d.atk != null || d.kind === 'weapon', top = y + 46, bot = stat ? H - 84 : H - 26; let size = 31, L, F, tot; const flav = typo(d.flavor || '');
     const px = 28, wid = W - px * 2;
     const body = [d.levelup ? `**${t('Rises from {x}.', { x: d.levelup })}**` : '', d.text, d.bounty ? `**${t('Bounty:')}** ` + (lang() === 'fr' ? d.bounty[0].toLowerCase() + d.bounty.slice(1) : d.bounty) : ''].filter(Boolean).join('\n');
@@ -108,8 +108,8 @@ function hero(c, d, board, hp) {
   const v = hp ?? d.hp;
   if (board) { c.font = 'italic 32px Cardo'; c.fillStyle = GOLD; fit(c, d.power[0], 'italic $px Cardo', 34, 300); c.fillText(d.power[0], 28, 566); c.font = '700 150px Cardo'; c.shadowColor = '#000'; c.shadowBlur = 20; c.fillStyle = v <= 10 ? '#ff7a5c' : GRN; const w = c.measureText(v).width; c.fillText(v, W - 28 - w, H - 34); c.shadowBlur = 0; } else {
     c.font = 'italic 24px Cardo'; c.fillStyle = GOLD; c.fillText(typo(d.sub), 28, y + 30); y += 62;
-    let fs = 25; const tall = (s) => [d.power, d.trait].reduce((n, [h, x]) => n + 27 + layout(c, `**${h}.** ${x}`, s, W - 56).length * s * 1.16 + 6, y); while (fs > 17 && tall(fs) > H - 8) fs--;
-    const part = (h, x, tag) => { c.font = '700 18px Cardo'; c.letterSpacing = '1.5px'; c.fillStyle = '#fff'; c.fillText(tag.toUpperCase(), 28, y); c.letterSpacing = '0px'; y += 27; const L = layout(c, `**${h}.** ${x}`, fs, W - 56); y = paint(c, L, 28, y, fs, fs * 1.16, '#ececec', '', '#fff') + 6; };
+    let fs = 25; const tall = (s) => [d.power, d.trait].reduce((n, [h, x]) => n + 27 + layout(c, `**${h}${/[!?]$/.test(h) ? '' : '.'}** ${x}`, s, W - 56).length * s * 1.16 + 6, y); while (fs > 17 && tall(fs) > H - 8) fs--;
+    const part = (h, x, tag) => { c.font = '700 18px Cardo'; c.letterSpacing = '1.5px'; c.fillStyle = '#fff'; c.fillText(tag.toUpperCase(), 28, y); c.letterSpacing = '0px'; y += 27; const L = layout(c, `**${h}${/[!?]$/.test(h) ? '' : '.'}** ${x}`, fs, W - 56); y = paint(c, L, 28, y, fs, fs * 1.16, '#ececec', '', '#fff') + 6; };
     part(d.power[0], d.power[1], t('Skill, instead of invoking')); part(d.trait[0], d.trait[1], t('Trait'));
     c.font = '700 64px Cardo'; c.shadowColor = '#000'; c.shadowBlur = 14; c.fillStyle = GRN; const w = c.measureText(v).width; c.fillText(v, W - 26 - w, 70); c.shadowBlur = 0;
   }
