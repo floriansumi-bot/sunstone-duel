@@ -1,9 +1,9 @@
 /* Turns what happens in the rules into what you see: every event of the engine has its own animation here. */
-import * as F from './faces.js?v=cf53d58e';
-import { BY_ID } from './cards.js?v=cf53d58e';
-import { Stage, lerp, clamp, DEG } from './gl.js?v=cf53d58e';
-import { sfx, wind } from './sound.js?v=cf53d58e';
-import { t as T, kw } from './lang.js?v=cf53d58e';
+import * as F from './faces.js?v=21a0aa74';
+import { BY_ID } from './cards.js?v=21a0aa74';
+import { Stage, lerp, clamp, DEG } from './gl.js?v=21a0aa74';
+import { sfx, wind } from './sound.js?v=21a0aa74';
+import { t as T, kw } from './lang.js?v=21a0aa74';
 
 const Z = 208, A = 100, SL = F.MAT.slot, PI = Math.PI;
 const E = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, hop: (t) => Math.sin(t * PI) };

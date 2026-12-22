@@ -18,6 +18,7 @@ There is no build step: every push to `main` updates the site.
 | `cards-fr.js` | the French name and text of each card. When a card changes, change both files |
 | `fr.js`, `lang.js` | the French buttons, messages and rule words, and the language switch |
 | `art/`, `art/hd/` | the paintings and the wood of the table: small for phones, full size for computers |
+| `lanterns.js` | the two lanterns of the table, built in code |
 | `tutor.js` | the tutorial: each lesson and the moment it appears (French in `fr.js`) |
 | `engine.js` | the rules |
 | `ai.js`, `ai-worker.js` | the computer opponent and its three levels |

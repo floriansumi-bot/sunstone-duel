@@ -1,7 +1,9 @@
-import { MODEL } from './mesh.js?v=cf53d58e';
+import { MODEL } from './mesh.js?v=21a0aa74';
+import { GOTHIC_FLAMES, DRAGON_FLAMES } from './lanterns.js?v=21a0aa74';
 /* The table, drawn with WebGL2: a camera, lit cards that bend, soft shadows, drifting mist, particles, spell effects and bloom. */
 export const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const DEG = Math.PI / 180;
+const LAMPS = [{ x: -318, m: 'gothic', r: 0.3, s: 0.98, fl: GOTHIC_FLAMES }, { x: 318, m: 'dragon', r: 0.4, s: 1, fl: DRAGON_FLAMES }];
 const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
 const persp = (f, asp, n, fr) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (fr + n) / (n - fr), -1, 0, 0, (2 * fr * n) / (n - fr), 0]); };
 const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -46,9 +48,12 @@ void main(){vec3 V=normalize(p-uCam);vec2 q=p.xz;float nn=fb(q*.0011);
  float far=smoothstep(-420.,WZ,p.z),side=smoothstep(760.,1700.,abs(p.x));float m=fb(q*vec2(.0009,.0014)+vec2(uTime*.007,-uTime*.003));c=mix(c,uFog*.92,clamp(far*far*(.5+m)+(m*1.3-.45)*(.35+uNight*.5)*smoothstep(330.,620.,length(q*vec2(1.,1.15)))+side*.4,0.,.96));float m2=fb(vec2(p.x*.0009+uTime*.006,GY*.0022-uTime*.002));c=mix(c,uFog*(.8+m2*.24),.97*smoothstep(WZ+620.,WZ+60.,p.z+m*120.-60.));o=vec4(c,1);}`],
   /* solid things */
   mesh: [`#version 300 es
-in vec3 p,n;in vec4 c;out vec3 P,N;out vec4 C;uniform mat4 uVP,uM;void main(){vec4 w=uM*vec4(p,1);P=w.xyz;N=mat3(uM)*n;C=c;gl_Position=uVP*w;}`, `${HEAD}in vec3 P,N;in vec4 C;out vec4 o;uniform vec3 uCam,uTintC,uGlow;uniform float uAl,uWood,uHeat;uniform sampler2D uWd;${NOISE}${LIGHT}
-void main(){vec3 n=normalize(N),V=normalize(uCam-P);if(dot(n,V)<0.)n=-n;vec3 c=C.rgb*uTintC;if(uWood>.5){vec2 w=P.y<-26.?vec2(P.y*.0016+.4,(P.x+P.z)*.0017+.31):abs(n.x)>.6?vec2(P.z*.00137+.5,P.y*.0017+.44):vec2(P.x*.00137+.5,P.y*.0017+.585);vec3 t=texture(uWd,w).rgb;c=t*.92*(.45+1.1*dot(C.rgb,vec3(1.4)));}vec3 l=lit(P,n);vec3 k=c*l;vec3 R=reflect(-V,n);k+=c*uSunC*pow(max(dot(R,uSunD),0.),26.)*.9*(1.-uWood*.8);k+=c*(.25+.75*max(R.y,0.))*uAmb*.35*(1.-uWood);for(int i=0;i<2;i++){vec3 L=normalize(vec3(i==0?-318.:318.,40.,0.)-P);k+=c*uLamp*pow(max(dot(R,L),0.),18.)*.3*(1.-uWood);}
- float fr=pow(1.-max(dot(n,V),0.),2.5);if(uHeat>0.){float m=fb(n.xy*.35+n.zz*.2+uTime*.12);k=mix(uGlow*.6,uGlow*2.2+.5,smoothstep(.3,.75,m))*uHeat;}else k+=uGlow*(fr*1.6+.12+C.a*.6);k+=c*C.a*(uHeat>0.?0.:.9)*(.4+uLamp.r*.5);o=vec4(k*uAl,uAl*(uHeat>0.?.6:1.));}`],
+in vec3 p,n;in vec4 c;out vec3 P,N;out vec4 C;uniform mat4 uVP,uM;void main(){vec4 w=uM*vec4(p,1);P=w.xyz;N=mat3(uM)*n;C=c;gl_Position=uVP*w;}`, `${HEAD}in vec3 P,N;in vec4 C;out vec4 o;uniform vec3 uCam,uTintC,uGlow;uniform vec4 uFire;uniform float uAl,uWood,uHeat;uniform sampler2D uWd;${NOISE}${LIGHT}
+void main(){vec3 n=normalize(N),V=normalize(uCam-P);if(dot(n,V)<0.)n=-n;vec3 c=C.rgb*uTintC;if(uWood>.5){vec2 w=P.y<-26.?vec2(P.y*.0016+.4,(P.x+P.z)*.0017+.31):abs(n.x)>.6?vec2(P.z*.00137+.5,P.y*.0017+.44):vec2(P.x*.00137+.5,P.y*.0017+.585);vec3 t=texture(uWd,w).rgb;c=t*.92*(.45+1.1*dot(C.rgb,vec3(1.4)));}if(uFire.w>0.){float h=texture(uN,P.xy*.021+P.z*.017).r,h2=texture(uN,P.zy*.05+P.x*.03).g;c*=.72+.56*h;n=normalize(n+vec3(h-.5,h2-.5,h-h2)*.28);}
+ vec3 l=lit(P,n);bool glass=uFire.x>.5&&uFire.w==0.;l=min(l,vec3(uFire.w>0.?1.5:glass?.45:9.));vec3 k=c*l;vec3 R=reflect(-V,n);
+ if(uFire.w>0.){vec3 F=uFire.xyz-P;float d=length(F);k+=c*vec3(1.6,.95,.42)*uFire.w*(.18+.82*max(dot(n,F/d),0.))*1.05/(1.+d*d*.009);float s=smoothstep(-.15,.5,R.y+.25*sin(R.x*5.+R.z*3.));k+=mix(vec3(.16,.09,.05),uAmb*.95+uSunC*.22,s)*c*1.15*(1.-C.a);k+=(c*.8+.05)*uSunC*pow(max(dot(R,uSunD),0.),50.)*1.1;k=k/(1.+max(k-.45,0.)*.55);}
+k+=c*uSunC*pow(max(dot(R,uSunD),0.),26.)*.9*(1.-uWood*.8);k+=c*(.25+.75*max(R.y,0.))*uAmb*.35*(1.-uWood);for(int i=0;i<2;i++){vec3 L=normalize(vec3(i==0?-318.:318.,40.,0.)-P);k+=c*uLamp*pow(max(dot(R,L),0.),18.)*.3*(1.-uWood);}
+ float fr=pow(1.-max(dot(n,V),0.),2.5);if(uHeat>0.){float m=fb(n.xy*.35+n.zz*.2+uTime*.12);k=mix(uGlow*.6,uGlow*2.2+.5,smoothstep(.3,.75,m))*uHeat;}else k+=uGlow*(glass?C.rgb*C.rgb*2.2:vec3(1.))*(fr*(glass?.6:1.6)+.12+C.a*.6);k+=c*C.a*(uHeat>0.||glass?0.:.9)*(uFire.w>0.?.12+uFire.w*.42:.4+uLamp.r*.5);o=vec4(k*uAl,uAl*(uHeat>0.?.6:1.));}`],
   /* oak planks */
   table: [`#version 300 es
 in vec2 a;out vec3 p;out vec2 u;uniform mat4 uVP;uniform vec4 uR;void main(){p=vec3(uR.x+a.x*uR.z,0.,uR.y+a.y*uR.w);u=a;gl_Position=uVP*vec4(p,1);}`, `${HEAD}in vec3 p;in vec2 u;out vec4 o;uniform vec3 uFog,uCam;uniform vec4 uR;uniform sampler2D uWd,uRl;${NOISE}${LIGHT}
@@ -115,6 +120,8 @@ void main(){float t=uT,r=length(q),an=atan(q.y,q.x);vec4 c=vec4(0);float fade=1.
  else if(uK==13){float rays=fb(vec2(an*.9+uSeed,uTime*.02))*fb(vec2(an*1.7-uTime*.015,.3));float fo=smoothstep(1.,.0,r);float a=fo*fo*(smoothstep(.12,.42,rays)*.55+.16*fo)*sin(clamp(t,0.,1.)*3.1416);c=vec4(uC*a*.62,a*.03);}
  else if(uK==14){float spk=abs(fract(an/6.2831*9.+uSeed)-.5);float a=smoothstep(.035/max(r,.05),0.,spk)*.5;float rg=abs(fract(r*4.6+.12*cos(an*18.))-.5);a+=smoothstep(.08,.02,rg)*.7;a*=smoothstep(.98,.8,r)*smoothstep(0.,.15,t)*smoothstep(1.,.6,t);c=vec4(uC*a,a*.8);}
  else if(uK==15){float a=smoothstep(1.,.72,r)*.0;float R=.72;a+=smoothstep(.1,0.,abs(r-R))*.5+smoothstep(.02,0.,abs(r-R));float g=fract(an/6.2831+uTime*.12);a*=.5+.8*pow(g,2.);a+=smoothstep(R,.2,r)*.06;c=vec4(uC*a*1.5,a*.2)*min(1.,t*8.)*min(1.,(1.-t)*8.);}
+ else if(uK==16){float h=(1.-q.y)*.5/(.86+.05*sin(uTime*6.3+uSeed*5.)+.04*sin(uTime*11.7+uSeed));float n=fb(vec2(uSeed*.37,h*.22-uTime*.55))-.5,n2=fb(vec2(uSeed*.7+.4,h*.5-uTime*.9))-.5;float x=q.x+(n*.75+n2*.35)*h*h;float w=.6*pow(clamp(h*1.02,0.,1.),.55)*pow(clamp(1.-h,0.,1.),.95)*1.75+.001;float d=abs(x)/w,in1=step(h,1.);float body=smoothstep(1.,.45,d)*in1,core=smoothstep(.62,.1,d)*smoothstep(.02,.2,h)*smoothstep(.86,.35,h);float bl=smoothstep(.26,.02,h)*body;
+  vec3 k=mix(uC2,uC,smoothstep(.0,.75,body));k=mix(k,vec3(1.,.93,.66)*1.5,core);k=mix(k,vec3(.16,.3,.95)*.8,bl*.75);float gw=exp(-dot(vec2(x*1.5,(h-.42)*1.9),vec2(x*1.5,(h-.42)*1.9))*3.2)*.34*smoothstep(1.,.6,abs(q.x))*smoothstep(1.,.7,abs(q.y));c=vec4(k*body*1.3+vec3(1.,.5,.14)*gw*.7,body*(.75-.45*bl));}
  o=c*uA;}`],
   part: [`#version 300 es
 in vec2 a;in vec4 iP,iC,iX;out vec2 q;out vec4 c;out float k;uniform mat4 uVP;uniform vec3 uCX,uCY;void main(){float s=sin(iX.x),d=cos(iX.x);vec2 r=vec2(a.x*d-a.y*s,a.x*s+a.y*d)*vec2(iX.z,1.);q=a*2.;c=iC;k=iX.y;gl_Position=uVP*vec4(iP.xyz+(uCX*r.x+uCY*r.y)*iP.w,1);}`, `${HEAD}in vec2 q;in vec4 c;in float k;out vec4 o;${NOISE}void main(){float r=length(q);float a;if(k<.5)a=exp(-r*r*6.)+smoothstep(.35,.0,r)*.6;else if(k<1.5){a=smoothstep(1.,.1,r)*fb(q*.22+c.rg*3.)*1.3;}else if(k<2.5)a=smoothstep(1.,.0,abs(q.y)*8.)*smoothstep(1.,.2,abs(q.x));else{vec2 p=abs(q);a=step(p.x*.9+p.y*1.2+.25*sin(q.x*9.),.8);}
@@ -266,8 +273,7 @@ export class Stage {
     this.drawFx(-1);
     const low = scene.cards.filter((k) => !k.held && k.vis !== false).sort((a, b) => a.layer - b.layer || a.y - b.y), up = scene.cards.filter((k) => k.held && k.vis !== false).sort((a, b) => a.layer - b.layer);
     for (const k of low) this.cardShadow(k, L); for (const k of low) if (k.layer < 2) this.card(k);
-    this.lamps(L); this.solid([...this.rocks, ...this.solids.filter((m) => !m.top)]);
-    lay(this.fog2);
+    lay(this.fog2); this.lamps(L); this.solid([...this.rocks, ...this.solids.filter((m) => !m.top)]);
     this.drawFx(0); this.particles(false); for (const k of low) if (k.layer >= 2) this.card(k);
     this.solid(this.solids.filter((m) => m.top)); this.drawFx(1); for (const d of scene.dice || []) this.drawDie(d); this.particles(true);
     for (const k of up) { if (k.veil > 0.01) { g.bindVertexArray(this.quad); this.use('veil', { uA: k.veil }); g.drawArrays(5, 0, 4); } this.card(k); } this.drawFx(2); if (scene.arrow) this.arrow(scene.arrow);
@@ -278,12 +284,12 @@ export class Stage {
     g.disable(g.BLEND); g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, this.w, this.h); this.use('post', { uT: this.sc.t, uBl: this.bl[0].t, uBloom: 0.42, uFlash: this.flash, uHurt: this.hurt, uWarp: this.warp, uAsp: this.asp, uTintP: L.post, uPx: [1 / this.w, 1 / this.h], uSh: this.r < 1.25 ? 0.6 : 0.4 }); g.drawArrays(5, 0, 4);
   }
   /** Solid models: {m, p:[x,y,z], r:[x,y,z] turns, s, tint, glow, a, heat}. They hide one another by depth. */
-  solid(list) {
-    if (!list.length) return; const g = this.gl; g.enable(g.DEPTH_TEST); g.depthMask(true); g.clear(g.DEPTH_BUFFER_BIT); this.use('mesh', { uWd: this.wood });
+  solid(list, keep = false) {
+    if (!list.length) return; const g = this.gl; g.enable(g.DEPTH_TEST); if (!keep) { g.depthMask(true); g.clear(g.DEPTH_BUFFER_BIT); } this.use('mesh', { uWd: this.wood });
     for (const o of list) {
       if (o.a !== undefined && o.a < 0.01) continue; const M = this.models[o.m], [rx, ry, rz] = o.r || [0, 0, 0], a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz), s = o.s || 1; // turn about z, then x, then y
       const m = new Float32Array([(c * e + d * b * f) * s, a * f * s, (-d * e + c * b * f) * s, 0, (-c * f + d * b * e) * s, a * e * s, (d * f + c * b * e) * s, 0, d * a * s, -b * s, c * a * s, 0, o.p[0], o.p[1], o.p[2], 1]);
-      this.set({ uM: m, uTintC: o.tint || [1, 1, 1], uGlow: o.glow || [0, 0, 0], uAl: o.a ?? 1, uWood: o.wood || 0, uHeat: o.heat || 0 }); g.bindVertexArray(M.v); g.drawArrays(4, 0, M.n);
+      this.set({ uM: m, uTintC: o.tint || [1, 1, 1], uGlow: o.glow || [0, 0, 0], uAl: o.a ?? 1, uWood: o.wood || 0, uHeat: o.heat || 0, uFire: o.fire || [0, 0, 0, 0] }); g.bindVertexArray(M.v); g.drawArrays(4, 0, M.n);
     } g.disable(g.DEPTH_TEST);
   }
   shadow(p, s, blur, rot, a) { const g = this.gl; g.bindVertexArray(this.quad); this.use('shadow', { uP: p, uS: s, uK: [blur, rot, a] }); g.drawArrays(5, 0, 4); }
@@ -315,10 +321,16 @@ export class Stage {
     g.bindVertexArray(this.pv); g.bindBuffer(g.ARRAY_BUFFER, this.pb); g.bufferSubData(g.ARRAY_BUFFER, 0, d.subarray(0, n * 12)); this.use('part', { uCX: this.cx, uCY: this.cy }); g.drawArraysInstanced(5, 0, 4, n);
   }
   lamps(L) {
-    const g = this.gl; for (const x of [-318, 318]) this.shadow([x - (L.dir[0] / Math.max(L.dir[1], 0.4)) * 22, 0.6, -(L.dir[2] / Math.max(L.dir[1], 0.4)) * 22], [40, 40], 14, 0.3, 0.55 * (1 - L.night * 0.5));
-    this.solid([-318, 318].map((x) => ({ m: 'lantern', p: [x, 0.5, 0], r: [0, x > 0 ? 0.5 : 0.25, 0], s: 0.94 })));
-    for (const x of [-318, 318]) { const f = 0.5 + 0.5 * L.lamp, w = Math.sin(this.time * 11 + x) * 0.12 + Math.sin(this.time * 17.3 + x) * 0.08; if (L.lamp > 0.02) { g.bindVertexArray(this.quad); this.use('fx', { uK: 3, uT: 0.45, uSeed: x, uA: Math.min(1, L.lamp * 2), uC: [1, 0.7, 0.25], uC2: [1, 0.35, 0.06], uP: [x + w * 3, 31, 0], uX: this.cx.map((v) => v * 17), uY: [0, -26 * (1 + w), 0] }); g.drawArrays(5, 0, 4); this.use('fx', { uK: 1, uT: 0.1, uSeed: x, uA: L.lamp * (0.42 + w * 0.2) * f, uC: [1, 0.6, 0.24], uC2: [1, 0.4, 0.1], uP: [x, 32, 0], uX: this.cx.map((v) => v * 230), uY: this.cy.map((v) => v * 230) }); g.drawArrays(5, 0, 4); } }
-    g.depthMask(false); this.solid([-318, 318].map((x) => ({ m: 'glass', p: [x, 0.5, 0], r: [0, x > 0 ? 0.5 : 0.25, 0], s: 0.94, a: 0.16 + L.lamp * 0.12, glow: [0.5 * L.lamp + 0.05, 0.3 * L.lamp + 0.05, 0.1 * L.lamp + 0.06] }))); g.depthMask(true);
+    const g = this.gl, on = 0.35 + 0.65 * Math.min(1, L.lamp * 1.6), sx = L.dir[0] / Math.max(L.dir[1], 0.4), sz = L.dir[2] / Math.max(L.dir[1], 0.4);
+    for (const { x } of LAMPS) { this.shadow([x - sx * 5, 0.6, -sz * 5], [44, 44], 7, 0.3, 0.5 * (1 - L.night * 0.4)); this.shadow([x - sx * 24, 0.6, -sz * 24], [36, 36], 16, 0.3, 0.42 * (1 - L.night * 0.6)); }
+    LAMPS.forEach(({ x, m, r, s, fl }, i) => {
+      const flick = 0.93 + 0.07 * Math.sin(this.time * (7 + i * 2.3) + Math.sin(this.time * 13)), c = Math.cos(r), d = Math.sin(r), put = { p: [x, 0.5, 0], r: [0, r, 0], s }; this.solid([{ m, ...put, fire: [x, 0.5 + fl[0][1] * s + 3, 0, on * flick] }]);
+      // the flames stand among the bars: the metal in front hides them
+      g.enable(g.DEPTH_TEST); g.depthMask(false); g.bindVertexArray(this.quad); this.use('fx', { uK: 16, uT: 0.5, uA: 1, uC: [1, 0.62, 0.16], uC2: [1, 0.3, 0.04] });
+      fl.forEach(([fx, fy, fz, h], k) => { const H = h * s, W = H * 0.62; this.set({ uSeed: i * 3 + k * 1.7, uP: [x + (fx * c + fz * d) * s, 0.5 + fy * s + H * 0.36, (-fx * d + fz * c) * s], uX: this.cx.map((v) => v * W), uY: this.cy.map((v) => v * -H) }); g.drawArrays(5, 0, 4); });
+      this.solid([{ m: m + 'Glass', ...put, fire: [1, 0, 0, 0], a: 0.15 + L.lamp * (i ? 0.08 : 0.2), glow: Array(3).fill((i ? 0.42 : 0.3) * L.lamp + 0.05) }], true); g.depthMask(true);
+      if (L.lamp > 0.02) { g.bindVertexArray(this.quad); this.use('fx', { uK: 1, uT: 0.1, uSeed: x, uA: L.lamp * 0.15 * flick * (0.5 + 0.5 * L.lamp), uC: [1, 0.6, 0.24], uC2: [1, 0.4, 0.1], uP: [x, 32, 0], uX: this.cx.map((v) => v * 230), uY: this.cy.map((v) => v * 230) }); g.drawArrays(5, 0, 4); }
+    });
   }
   arrow(a) { // a glowing thread from a card to what it aims at
     const n = 26, P = (t) => [lerp(a.from[0], a.to[0], t), lerp(a.from[1], a.to[1], t) + Math.sin(t * Math.PI) * a.h, lerp(a.from[2], a.to[2], t)]; const g = this.gl; g.bindVertexArray(this.quad); this.use('fx'); for (let i = 0; i < n; i++) { const t = (i + ((this.time * 1.6) % 1)) / n, p = P(t); this.set({ uK: 1, uT: 0.05, uSeed: 0, uA: 0.5 + t * 0.5, uC: a.c, uC2: a.c, uP: p, uX: this.cx.map((v) => v * (9 + t * 9)), uY: this.cy.map((v) => v * (9 + t * 9)) }); g.drawArrays(5, 0, 4); } this.set({ uK: 15, uT: 0.5, uA: 1.2, uC: a.c, uP: a.to, uX: [64, 0, 0], uY: [0, 0, 64] }); g.drawArrays(5, 0, 4);

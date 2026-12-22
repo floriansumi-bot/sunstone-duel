@@ -1,4 +1,5 @@
-/* Small solid models, built in code: lanterns, blades, arrows, claws, shields, stones. Each vertex: place, normal, colour, glow. Units are millimetres. */
+import { gothic, gothicGlass, dragon, dragonGlass } from './lanterns.js?v=21a0aa74';
+/* Small solid models, built in code: blades, arrows, claws, shields, stones. Each vertex: place, normal, colour, glow. Units are millimetres. */
 const sub = (a, b) => a.map((v, i) => v - b[i]), cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
 class B {
   constructor() { this.d = []; }
@@ -13,16 +14,7 @@ class B {
 }
 const IRON = [0.2, 0.19, 0.19], BRASS = [0.72, 0.5, 0.2], STEEL = [0.72, 0.76, 0.82], WOOD = [0.34, 0.2, 0.1];
 export const MODEL = {
-  lantern() {
-    const b = new B(), q = Math.PI / 4, w = 13.5;
-    b.lathe([[0, 0], [23, 0], [23, 3], [20, 5], [20, 8], [0, 8]], 4, [IRON, IRON, BRASS, IRON, IRON], 0, { rot: q });
-    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { b.box(x * w - 1.5, 8, z * w - 1.5, x * w + 1.5, 46, z * w + 1.5, IRON); }
-    for (const y of [27]) for (const s of [-1, 1]) { b.box(-w, y - 0.8, s * w - 0.8, w, y + 0.8, s * w + 0.8, IRON); b.box(s * w - 0.8, y - 0.8, -w, s * w + 0.8, y + 0.8, w, IRON); }
-    b.lathe([[23, 45], [23, 48.5], [20, 50], [9, 62], [9, 66], [11, 67], [5, 73], [0, 74]], 4, [IRON, BRASS, IRON, IRON, BRASS, IRON, IRON], 0, { rot: q });
-    const ring = []; for (let i = 0; i <= 12; i++) { const a = (i / 12) * 6.283; ring.push([Math.sin(a) * 8, 81 - Math.cos(a) * 8, 0]); } b.tube(ring, 1.1, BRASS, 0, 5);
-    b.lathe([[0, 8], [5, 8], [5, 22], [4.2, 23], [0, 22]], 10, [0.92, 0.84, 0.66], [0.15, 0.3, 0.5, 0.6], { smooth: false }); return b.d;
-  },
-  glass() { const b = new B(), w = 13; for (const s of [-1, 1]) { b.quad([-w, 8, s * w], [w, 8, s * w], [w, 46, s * w], [-w, 46, s * w], [1, 0.72, 0.36], 0.5); b.quad([s * w, 8, -w], [s * w, 8, w], [s * w, 46, w], [s * w, 46, -w], [1, 0.72, 0.36], 0.5); } return b.d; },
+  gothic, gothicGlass, dragon, dragonGlass,
   body() { const b = new B(), c = [0.2, 0.115, 0.06]; b.box(-357, -26, -284, 357, 0, 284, c); b.box(-330, -44, -262, 330, -26, 262, [0.14, 0.08, 0.045]); for (const x of [-1, 1]) for (const z of [-1, 1]) b.lathe([[24, -150], [24, -138], [15, -130], [19, -96], [13, -66], [22, -50], [22, -26]], 12, c, 0, { smooth: true, x: x * 312, z: z * 240 }); return b.d; },
   /* blades point along +z from the grip */
   sword() { const b = new B(), E = [0.95, 0.97, 1]; for (const s of [-1, 1]) { b.quad([0, 1.8 * s, 14], [6, 0, 14], [5, 0, 86], [0, 1.6 * s, 86], STEEL, 0.12); b.quad([0, 1.8 * s, 14], [-6, 0, 14], [-5, 0, 86], [0, 1.6 * s, 86], E, 0.12); b.tri([0, 1.6 * s, 86], [5, 0, 86], [0, 0, 102], STEEL, 0.2); b.tri([0, 1.6 * s, 86], [-5, 0, 86], [0, 0, 102], E, 0.2); } b.bar([-15, 0, 12], [15, 0, 12], 2.2, BRASS); b.bar([0, 0, -8], [0, 0, 12], 2.2, WOOD); b.lathe([[0, -3.6], [3.6, 0], [0, 3.6]], 8, BRASS, 0, { z: -10 }); return b.d; },

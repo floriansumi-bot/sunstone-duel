@@ -1,14 +1,14 @@
 /* The screens, the pointer, and the thread that joins rules, animation and network. */
-import * as F from './faces.js?v=cf53d58e';
-import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=cf53d58e';
-import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=cf53d58e';
-import { Bot, LEVELS } from './ai.js?v=cf53d58e';
-import { View } from './view.js?v=cf53d58e';
-import { sfx, wake, mute, isMuted } from './sound.js?v=cf53d58e';
-import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=cf53d58e';
-import { say, Record, reportText } from './words.js?v=cf53d58e';
-import { lessons, HOLD } from './tutor.js?v=cf53d58e';
-import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=cf53d58e';
+import * as F from './faces.js?v=21a0aa74';
+import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=21a0aa74';
+import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=21a0aa74';
+import { Bot, LEVELS } from './ai.js?v=21a0aa74';
+import { View } from './view.js?v=21a0aa74';
+import { sfx, wake, mute, isMuted } from './sound.js?v=21a0aa74';
+import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=21a0aa74';
+import { say, Record, reportText } from './words.js?v=21a0aa74';
+import { lessons, HOLD } from './tutor.js?v=21a0aa74';
+import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=21a0aa74';
 
 const $ = (s) => document.querySelector(s), body = document.body;
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('sd-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('sd-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
@@ -106,7 +106,7 @@ class Table {
   /** The computer's move. It gets the decisions made so far, and never looks at what you hold. */
   async think() {
     const g = this.game, n = g.log.length, can = () => !this.dead && !this.moving && this.game === g && g.log.length === n && g.want && g.want.p !== this.me; if (!can()) return;
-    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=cf53d58e', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
+    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=21a0aa74', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
     if (!can()) return; if (!a || !g.act(a)) { a = this.bot.pick(g); if (!g.act(a)) return; } this.view.play(g.take());
   }
   get S() { return this.game.S; }
