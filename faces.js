@@ -1,6 +1,6 @@
 /* Draws the card faces: Minimal Bold, the sun with tiny rays, a colour per type of card. */
-import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=7fd307f8';
-import { t, kw, lang } from './lang.js?v=7fd307f8';
+import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=97875b3a';
+import { t, kw, lang } from './lang.js?v=97875b3a';
 export const W = 512, H = 715;
 const GOLD = '#f5c542', RED = '#ff6b4a', GRN = '#6fe08a';
 const FOCUS = { jory: 0.68, bryn: 0.6, ansel: 0.52, corwin: 0.52, 'corwin-healed': 0.42, maren: 0.55, cutthroat: 0.6, fisher: 0.44, 'm-ghoul': 0.42, 'm-spider': 0.72, 'm-ogre': 0.5, 'm-eel': 0.52, militia: 0.55, oswin: 0.46, sunstone: 0.62, 'goblin-minion': 0.38, archer: 0.56, wolf: 0.32, stirge: 0.5, burn: 0.6, rider: 0.55, lantern: 0.52, tracks: 0.45, stolen: 0.5, forge: 0.5, 'guiding-bolt': 0.5, battleaxe: 0.45, scimitar: 0.62, 'wolf-pup': 0.62, 'loc-square': 0.4, 'loc-watch': 0.62, potion: 0.55, hoard: 0.45, 'holy-water': 0.55, 'm-stirges': 0.5, dawnbreak: 0.62 };
@@ -45,7 +45,7 @@ function layout(c, text, size, width, fam = 'Crimson', it = '') {
 function paint(c, lines, x, y, size, lh, color, it = '', bcol) { for (const l of lines) { for (const [w, dx, b] of l) { c.font = `${it} ${b ? 700 : 400} ${size}px Crimson`; c.fillStyle = b && bcol ? bcol : color; c.fillText(w, x + dx, y); } y += lh; } return y; }
 
 const UI = {};
-export const loadUi = () => Promise.all(['sun', 'moon'].map((n) => new Promise((ok) => { const im = new Image(); im.onload = () => { UI[n] = im; ok(); }; im.onerror = ok; im.src = `./art/ui-${n}.webp`; })));
+export const loadUi = () => Promise.all(['ui-sun', 'ui-moon', 'back-sun', 'back-moon'].map((n) => new Promise((ok) => { const im = new Image(); im.onload = () => { UI[n.replace('ui-', '')] = im; ok(); }; im.onerror = ok; im.src = `./art/${n}.webp`; })));
 export function sunCoin(c, x, y, r, n) { sun(c, x, y, r, n); }
 function sun(c, x, y, r, n) {
   if (UI.sun) c.drawImage(UI.sun, x - r, y - r, r * 2, r * 2);
@@ -123,6 +123,8 @@ function hero(c, d, board, hp) {
 }
 export function back(wild) {
   const k = document.createElement('canvas'); k.width = W * FINE; k.height = Math.round(H * FINE); const c = k.getContext('2d'); c.scale(FINE, FINE); rr(c, 0, 0, W, H, 22); c.clip();
+  // the carved stone, painted: the sun for the decks, the moon for the monsters (what follows is only drawn if the picture didn't load)
+  const pic = UI[wild ? 'back-moon' : 'back-sun']; if (pic) { c.imageSmoothingQuality = 'high'; c.drawImage(pic, 0, 0, W, H); return k; }
   const g = c.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.42, H * 0.62); (wild ? ['#29443b', '#0f1d19', '#040807'] : ['#26405f', '#0e1a2b', '#05080e']).forEach((x, i) => g.addColorStop([0, 0.58, 1][i], x)); c.fillStyle = g; c.fillRect(0, 0, W, H);
   const im = UI[wild ? 'moon' : 'sun']; if (im) c.drawImage(im, W / 2 - 206, H * 0.41 - 206, 412, 412);
   c.textAlign = 'center'; c.fillStyle = wild ? '#dfe8f2' : '#f3d589'; c.font = '700 44px Cardo'; c.fillText(wild ? t('The Wilds') : 'Sunstone Duel', W / 2, 538); c.font = 'italic 27px Cardo'; c.fillStyle = wild ? '#9fb4c4' : '#cfae66'; c.fillText('Open Quest', W / 2, 576);

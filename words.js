@@ -1,6 +1,6 @@
 /* What happened, in words: the log beside the table, and the report at the end of a game. */
-import { BY_ID, VERSION } from './cards.js?v=7fd307f8';
-import { t } from './lang.js?v=7fd307f8';
+import { BY_ID, VERSION } from './cards.js?v=97875b3a';
+import { t } from './lang.js?v=97875b3a';
 const N = (id) => BY_ID[id].name;
 export function say(e, nm, me) {
   const w = (p) => nm[p], who = (r) => { if (!r) return ''; if (r.h !== undefined) return w(r.h); if (r.m) return e.s.mon ? N(e.s.mon.id) : t('the monster'); for (const q of e.s.p) { const a = q.b.find((x) => x.u === r.u); if (a) return N(a.id); } return say.last[r.u] ? N(say.last[r.u]) : t('an ally'); };
