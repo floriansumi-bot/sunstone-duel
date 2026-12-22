@@ -1,6 +1,6 @@
 /* Draws the card faces: Minimal Bold, the sun with tiny rays, a colour per type of card. */
-import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=97875b3a';
-import { t, kw, lang } from './lang.js?v=97875b3a';
+import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=01743965';
+import { t, kw, lang } from './lang.js?v=01743965';
 export const W = 512, H = 715;
 const GOLD = '#f5c542', RED = '#ff6b4a', GRN = '#6fe08a';
 const FOCUS = { jory: 0.68, bryn: 0.6, ansel: 0.52, corwin: 0.52, 'corwin-healed': 0.42, maren: 0.55, cutthroat: 0.6, fisher: 0.44, 'm-ghoul': 0.42, 'm-spider': 0.72, 'm-ogre': 0.5, 'm-eel': 0.52, militia: 0.55, oswin: 0.46, sunstone: 0.62, 'goblin-minion': 0.38, archer: 0.56, wolf: 0.32, stirge: 0.5, burn: 0.6, rider: 0.55, lantern: 0.52, tracks: 0.45, stolen: 0.5, forge: 0.5, 'guiding-bolt': 0.5, battleaxe: 0.45, scimitar: 0.62, 'wolf-pup': 0.62, 'loc-square': 0.4, 'loc-watch': 0.62, potion: 0.55, hoard: 0.45, 'holy-water': 0.55, 'm-stirges': 0.5, dawnbreak: 0.62 };
@@ -45,7 +45,7 @@ function layout(c, text, size, width, fam = 'Crimson', it = '') {
 function paint(c, lines, x, y, size, lh, color, it = '', bcol) { for (const l of lines) { for (const [w, dx, b] of l) { c.font = `${it} ${b ? 700 : 400} ${size}px Crimson`; c.fillStyle = b && bcol ? bcol : color; c.fillText(w, x + dx, y); } y += lh; } return y; }
 
 const UI = {};
-export const loadUi = () => Promise.all(['ui-sun', 'ui-moon', 'back-sun', 'back-moon'].map((n) => new Promise((ok) => { const im = new Image(); im.onload = () => { UI[n.replace('ui-', '')] = im; ok(); }; im.onerror = ok; im.src = `./art/${n}.webp`; })));
+export const loadUi = () => Promise.all(['ui-sun', 'ui-moon', 'back-sun', 'back-moon', 'word-sunstone'].map((n) => new Promise((ok) => { const im = new Image(); im.onload = () => { UI[n.replace('ui-', '')] = im; ok(); }; im.onerror = ok; im.src = `./art/${n}.webp`; })));
 export function sunCoin(c, x, y, r, n) { sun(c, x, y, r, n); }
 function sun(c, x, y, r, n) {
   if (UI.sun) c.drawImage(UI.sun, x - r, y - r, r * 2, r * 2);
@@ -156,7 +156,7 @@ export function mat(fac) {
   for (let n = 28; n >= 1; n--) { const [x, y] = hpPos(n); bead(n, x, y, 4.2); }
   c.textBaseline = 'alphabetic'; lbl(t('Your day'), -309, 5.6); c.textBaseline = 'middle';
   for (let n = 1; n <= 9; n++) { const [x, y] = dayPos(n); bead(n + (n === 9 ? '+' : ''), x, y, 4.8, true); }
-  c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillStyle = '#b9a170'; small(t('The highest sun power you can invoke'), 'italic $px Crimson', 5, 102, -309, 27); c.font = '700 6.2px Cardo'; c.letterSpacing = '1.3px'; c.fillStyle = '#e9cf8c'; c.fillText('OPEN QUEST', -309, 40); c.fillText('SUNSTONE DUEL', -309, 48); c.letterSpacing = '0px';
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillStyle = '#b9a170'; small(t('The highest sun power you can invoke'), 'italic $px Crimson', 5, 102, -309, 27); if (UI['word-sunstone']) { c.imageSmoothingQuality = 'high'; c.drawImage(UI['word-sunstone'], -309, 33, 70, 70 / 4.439); } else { c.font = '700 10px Cardo'; c.fillStyle = '#e9cf8c'; c.fillText('Sunstone', -309, 45); }
   for (const [n, s0] of [['deck', 'Deck'], ['weapon', 'Weapon'], ['hero', 'Hero'], ['mist', 'The Mist'], ['relic', 'Relic'], ['dis', 'Discard']]) {
     const x = MAT.slot[n]; rr(c, x - 31.5, -44, 63, 88, 3); c.setLineDash([2, 1.5]); c.lineWidth = 0.5; c.strokeStyle = n === 'mist' ? 'rgba(170,205,230,.9)' : 'rgba(217,173,76,.6)';
     if (n === 'mist') { g = c.createRadialGradient(x, 6, 2, x, 6, 44); g.addColorStop(0, 'rgba(170,200,225,.3)'); g.addColorStop(1, 'rgba(170,200,225,0)'); c.fillStyle = g; c.fill(); }
