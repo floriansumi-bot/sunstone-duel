@@ -58,3 +58,5 @@ label.l{font-size:16.5px;color:var(--dim);display:block;margin-bottom:3px}
 .share{position:fixed;right:18px;top:14px;display:flex;gap:10px;align-items:center;--claude-color:#ffe3a0;--claude-background:rgba(12,15,23,.86)}
 @media (max-aspect-ratio:3/2){.who.me{left:auto;right:12px;bottom:168px}}
 @media (max-aspect-ratio:3/2) and (max-height:520px){.who.me{bottom:128px}}
+.lang{display:flex;margin-bottom:12px}.lang .seg{min-width:200px}.lang .seg button{min-height:38px;padding:4px 12px}
+.pw{font-size:15px}

@@ -1,8 +1,9 @@
 /* Turns what happens in the rules into what you see: every event of the engine has its own animation here. */
-import * as F from './faces.js?v=b9a48944';
-import { BY_ID } from './cards.js?v=b9a48944';
-import { Stage, lerp, clamp, DEG } from './gl.js?v=b9a48944';
-import { sfx, wind } from './sound.js?v=b9a48944';
+import * as F from './faces.js?v=86bca657';
+import { BY_ID } from './cards.js?v=86bca657';
+import { Stage, lerp, clamp, DEG } from './gl.js?v=86bca657';
+import { sfx, wind } from './sound.js?v=86bca657';
+import { t as T, kw } from './lang.js?v=86bca657';
 
 const Z = 208, A = 100, SL = F.MAT.slot, PI = Math.PI;
 const E = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, hop: (t) => Math.sin(t * PI) };
@@ -45,10 +46,14 @@ export class View {
   /* -------------------------------------------------- a new game */
   reset(heroes, facs) {
     this.E.clear(); this.q = []; this.tw = []; this.s = null; this.hl.clear(); this.dice = []; this.ctx = null; this.todT = this.st.tod = 0.02; this.lab.textContent = ''; this.st.parts.length = 0; this.st.fx.length = 0; this.st.wellB = [0, 0]; this.st.well = [0, 0];
-    const m = this.me; this.mats = [m, 1 - m].map((p, i) => ({ p, tex: this.st.tex(F.mat(facs[p])), x: 0, z: i ? -Z : Z, w: 640, h: 108, act: 0, step: -1 }));
+    const m = this.me; this.facs = facs; this.mats = [m, 1 - m].map((p, i) => ({ p, tex: this.st.tex(F.mat(facs[p])), x: 0, z: i ? -Z : Z, w: 640, h: 108, act: 0, step: -1 }));
     this.st.wellP = [m, 1 - m].map((p, i) => [SL.mist, i ? -Z : Z]);
     this.coins = {}; for (const p of [0, 1]) for (const k of ['hp', 'day']) this.coins[k + p] = { tex: this.st.tex(null), x: 0, z: 0, r: k === 'hp' ? 6.6 : 8, n: null };
     this.piles = {}; this.mode = null; this.insp = null; st0(this.st); this.look('dawn'); this.st.cam = { ...this.st.goal }; this.setBg('square');
+  }
+  /** The language changed: write every card and both mats again. */
+  relang() {
+    if (this.insp) this.uninspect(); for (const t of this.full.values()) this.st.drop(t); this.full.clear(); this.st.retex(this.wildT, F.back(1)); if (this.mats) for (const m of this.mats) this.st.retex(m.tex, F.mat(this.facs[m.p])); for (const e of this.E.values()) e.sig = ''; if (this.s) this.apply(this.s);
   }
   sd(p) { return p === this.me ? 1 : -1; }
   async setBg(n) {
@@ -219,30 +224,30 @@ export class View {
     }
     this.running = false; this.fast = false; this.o.onbusy && this.o.onbusy(false);
   }
-  nm(p) { return p === this.me ? 'You' : this.o.names[p]; }
+  nm(p) { return p === this.me ? T('You') : this.o.names[p]; }
   next(...t) { return this.nx && t.includes(this.nx.t); }
 
   /* ================================================== the start */
   async on_roll(e, ap) {
-    ap(); const D = [e.a, e.b], tag = (p) => `${this.nm(p)}: ${D[p]}`; sfx('dice'); this.dice = [0, 1].map((p) => ({ n: D[p], x: 0, y: 0, z: 0, s: 30, ang: 20, c: p === this.me ? [0.2, 0.32, 0.6] : [0.6, 0.14, 0.1] }));
+    ap(); const D = [e.a, e.b], tag = (p) => T('{name}: {n}', { name: this.nm(p), n: D[p] }); sfx('dice'); this.dice = [0, 1].map((p) => ({ n: D[p], x: 0, y: 0, z: 0, s: 30, ang: 20, c: p === this.me ? [0.2, 0.32, 0.6] : [0.6, 0.14, 0.1] }));
     await this.tween(1.25, (v, t) => { for (const p of [0, 1]) { const d = this.dice[p], s = this.sd(p); d.x = lerp(s * 330, s * -52, v); d.z = lerp(s * 120, s * 34, v); d.y = 30 + Math.abs(Math.sin(t * PI * 3.5)) * 90 * (1 - t) ** 1.4; d.ang = (1 - v) * 16; } }, E.out);
     for (const p of [0, 1]) this.float([this.dice[p].x, 70, this.dice[p].z - 20], tag(p), 'big', 1.7); await this.wait(1.5); await this.tween(0.25, (v) => { for (const d of this.dice) d.s = 30 * (1 - v); }); this.dice = [];
   }
-  async on_first(e) { this.order0 = e.p; this.banner(e.p === this.me ? 'You go first' : `${this.nm(e.p)} goes first`, '', '', 1.3); await this.wait(0.9); }
+  async on_first(e) { this.order0 = e.p; this.banner(e.p === this.me ? T('You go first') : T('{name} goes first', { name: this.nm(e.p) }), '', '', 1.3); await this.wait(0.9); }
   async on_table(e, ap) {
     const L = e.s.loc && BY_ID[e.s.loc]; ap(); if (!L) return; const c = this.E.get('loc'); c.k.back = this.wildT; Object.assign(c.k, this.show(0.2, 0.5, -0.3), { flip: PI }); this.setBg(e.s.loc.replace('loc-', ''));
-    this.skin(c, L.id, false); sfx('flip'); await this.fly(c, { dur: 0.7, to: () => this.show(0.6), held: 1, layer: 60, stay: 1 }); this.sheen(c); this.banner(L.name, 'This Location counts for both players', 'low', 2); await this.wait(1.5); this.apply(e.s); await this.fly(c, { dur: 0.5, held: 0, arc: 20 }); this.slam(c, 0.5, COL.N);
+    this.skin(c, L.id, false); sfx('flip'); await this.fly(c, { dur: 0.7, to: () => this.show(0.6), held: 1, layer: 60, stay: 1 }); this.sheen(c); this.banner(L.name, T('This Location counts for both players'), 'low', 2); await this.wait(1.5); this.apply(e.s); await this.fly(c, { dur: 0.5, held: 0, arc: 20 }); this.slam(c, 0.5, COL.N);
   }
   async on_draw(e, ap) { sfx('card'); ap(); const c = this.E.get(e.u); if (!c) return; Object.assign(c.k, this.spot(e.p, 'deck', { y: 16, flip: PI })); this.fly(c, { dur: 0.5, arc: 70, held: 0, layer: 4 }); await this.wait(this.next('draw') ? 0.13 : 0.3); }
   async on_mull(e, ap) { for (const u of e.us) { const c = this.E.get(u); if (c) { c.limbo = 1; this.fly(c, { dur: 0.4, to: this.spot(e.p, 'deck', { y: 6, flip: PI }), held: 0, arc: 30 }).then(() => this.kill(u)); sfx('card'); await this.wait(0.08); } } await this.wait(0.35); for (const u of e.us) { const c = this.E.get(u); if (c) c.limbo = 0; } ap(); }
-  async on_tired(e) { const p = this.spot(e.p, 'deck'); this.float([p.x, 20, p.z], 'Deck empty', 'bad'); this.burst([p.x, 2, p.z], 20, { c: [0.5, 0.4, 0.7], g: 0 }); sfx('no'); await this.wait(0.5); }
+  async on_tired(e) { const p = this.spot(e.p, 'deck'); this.float([p.x, 20, p.z], T('Deck empty'), 'bad'); this.burst([p.x, 2, p.z], 20, { c: [0.5, 0.4, 0.7], g: 0 }); sfx('no'); await this.wait(0.5); }
 
   /* ================================================== dawn, dusk and night */
   hourTo(x) { let t = Math.floor(this.todT) + x; while (t < this.todT - 1e-6) t += 1; this.todT = t; }
   async on_dawn(e, ap) {
     const first = this.lastRound !== e.s.round; this.lastRound = e.s.round; this.hourTo(first ? 0.02 : 0.3); this.st.fogBoost = 0; const st = this.st, mine = e.p === this.me; sfx('dawn');
     if (first) { this.look('dawn', 0.8); this.camOn = 1; this.wait(1.1).then(() => { if (this.view === 'dawn') this.home(1.1); }); this.fx(13, [120, 130, -330], 760, { dur: 2.2, c: [1, 0.72, 0.4], over: 1 }); st.emit(50, () => ({ p: [RS(380), R(2, 60), RS(280)], v: [RS(10), R(4, 26), RS(10)], g: -4, size: R(2, 5), c: [1, 0.78, 0.4], life: R(1.4, 3), turb: 30 })); }
-    this.banner(mine ? 'Dawn' : 'Dawn', `${mine ? 'Your' : this.nm(e.p) + "'s"} day ${e.day}`, mine ? '' : 'foe', first ? 1.7 : 1.2); await this.wait(first ? 1.25 : 0.45); ap(); if (!first) this.home();
+    this.banner(T('Dawn'), mine ? T('Your day {n}', { n: e.day }) : T("{name}'s day {n}", { name: this.nm(e.p), n: e.day }), mine ? '' : 'foe', first ? 1.7 : 1.2); await this.wait(first ? 1.25 : 0.45); ap(); if (!first) this.home();
     const [x, z] = F.dayPos(e.day); this.fx(1, [x, 8, z + Z * this.sd(e.p)], 70, { dur: 0.8, c: [1, 0.8, 0.35], orient: 'flat' }); this.fx(0, [x, 6, z + Z * this.sd(e.p)], 60, { dur: 0.6, c: [1, 0.8, 0.35], orient: 'flat' }); sfx('coin'); await this.wait(first ? 0.6 : 0.4);
   }
   async on_ready(e, ap) { const was = [...this.E.values()].filter((c) => c.grey && c.home && Math.abs(c.home.z - A * this.sd(e.p)) < 1); ap(); if (was.length) { sfx('flip'); was.forEach((c) => this.sheen(c, 0.6)); await this.wait(0.3); } }
@@ -250,21 +255,21 @@ export class View {
   firstSeat(s) { return this.order0 ?? s.cur; }
   async on_dusk(e, ap) { ap(); this.hourTo(this.firstSeat(e.s) === e.p ? 0.28 : 0.5); sfx('dusk'); if (this.firstSeat(e.s) !== e.p) this.st.emit(26, () => ({ p: [RS(360), R(4, 50), RS(270)], v: [RS(14), R(-3, 10), RS(14)], size: R(2, 4), c: [1, 0.5, 0.25], life: R(1, 2.4), turb: 40 })); await this.wait(0.4); }
   async on_night(e, ap) {
-    ap(); const st = this.st; this.hourTo(0.75); sfx('night'); this.banner('Night', 'The Wilds come to the table', 'night', 2); this.look('night', 1); this.camOn = 1; this.tween(1.3, (v) => { st.fogBoost = v * 0.5; }, E.io); st.wellB = [1, 1];
+    ap(); const st = this.st; this.hourTo(0.75); sfx('night'); this.banner(T('Night'), T('The Wilds come to the table'), 'night', 2); this.look('night', 1); this.camOn = 1; this.tween(1.3, (v) => { st.fogBoost = v * 0.5; }, E.io); st.wellB = [1, 1];
     st.emit(36, () => ({ p: [RS(360), R(4, 40), RS(270)], v: [RS(12), R(-4, 14), RS(12)], size: R(2, 5), c: [0.7, 1, 0.45], life: R(1.5, 4), turb: 60 })); await this.wait(1.7);
   }
-  async on_quiet() { this.float([0, 30, 0], 'The Wilds are quiet', 'big', 1.4); await this.wait(1); this.endNight(); }
+  async on_quiet() { this.float([0, 30, 0], T('The Wilds are quiet'), 'big', 1.4); await this.wait(1); this.endNight(); }
   endNight(d = 0.8) { const st = this.st, b = st.fogBoost; this.tween(d, (v) => { st.fogBoost = lerp(b, 0, v); }, E.io); this.camOn = 1; }
   async on_monster(e, ap) {
     const st = this.st, w = this.E.get('wild'), c = this.ent(e.u, 'm'), M = BY_ID[e.id]; c.fresh = 0; c.limbo = 1; this.look([[-150, 150, -90, 90], 34, -0.08, [0.2, 0.2, 0.05], 36, 0.1], 1); this.camOn = 1; this.skin(c, e.id, false); if (w) Object.assign(c.k, w.k); c.k.back = this.wildT; ap(); c.home = null; this.skin(c, e.id, false);
     for (const x of [-26, 26]) this.fx(9, [x * 0.5, 46, 6], 34, { dur: 1.1, c: [1, 0.25, 0.1], over: 1 }); this.fx(8, [0, 14, 0], 330, { dur: 1.9, c: [0.36, 0.46, 0.6], orient: 'flat', over: 0 }); sfx('growl');
-    this.fly(c, { dur: 0.9, to: () => ({ ...this.show(0.52, 0.5, 0.42), y: this.show(0.52, 0.5, 0.42).y }), held: 1, layer: 60, stay: 1 }); await this.wait(0.55); st.shake = 9; this.banner(M.name, `Monster, tier ${'I'.repeat(M.tier)}`, 'night low', 1.9); this.sheen(c, 0.9); await this.wait(1.45);
+    this.fly(c, { dur: 0.9, to: () => ({ ...this.show(0.52, 0.5, 0.42), y: this.show(0.52, 0.5, 0.42).y }), held: 1, layer: 60, stay: 1 }); await this.wait(0.55); st.shake = 9; this.banner(M.name, T('Monster, tier {n}', { n: 'I'.repeat(M.tier) }), 'night low', 1.9); this.sheen(c, 0.9); await this.wait(1.45);
     this.apply(e.s); await this.fly(c, { dur: 0.42, held: 0, ease: E.in }); this.slam(c, 0.7 + M.tier * 0.35, [0.55, 0.75, 1]); await this.wait(0.35);
   }
   async on_d20(e) {
     const st = this.st; this.look([[-170, 230, -110, 110], 46, 0.06, [0.05, 0.16, 0.03], 32], 0.7); this.camOn = 1; sfx('dice'); const d = { n: e.n, x: 0, y: 0, z: 0, s: 34, ang: 22, c: [0.36, 0.09, 0.12], hot: 0 }; this.dice = [d];
     await this.tween(1.15, (v, t) => { d.x = lerp(-380, 82, v); d.z = lerp(90, 14, v); d.y = 34 + Math.abs(Math.sin(t * PI * 3.5)) * 100 * (1 - t) ** 1.4; d.ang = (1 - v) * 20; }, E.out);
-    const p = [82, 60, 14]; if (e.n === 20) { d.hot = 1; this.fx(12, p, 260, { dur: 0.8, c: [1, 0.35, 0.1], over: 1 }); st.shake = 12; st.flash = 0.25; sfx('call'); this.float([82, 84, 0], '20! Double damage', 'bad big', 1.7); } else if (e.n === 1) { sfx('yes'); this.float([82, 84, 0], '1. It misses!', 'good big', 1.7); } else this.float([82, 84, 0], `Rolled ${e.n}`, '', 1.1);
+    const p = [82, 60, 14]; if (e.n === 20) { d.hot = 1; this.fx(12, p, 260, { dur: 0.8, c: [1, 0.35, 0.1], over: 1 }); st.shake = 12; st.flash = 0.25; sfx('call'); this.float([82, 84, 0], T('20! Double damage'), 'bad big', 1.7); } else if (e.n === 1) { sfx('yes'); this.float([82, 84, 0], T('1. It misses!'), 'good big', 1.7); } else this.float([82, 84, 0], T('Rolled {n}', { n: e.n }), '', 1.1);
     await this.wait(e.n === 1 || e.n === 20 ? 1.1 : 0.55); this.tween(0.3, (v) => { d.s = 34 * (1 - v); }).then(() => { if (this.dice[0] === d) this.dice = []; }); if (e.n === 1) { this.endNight(); await this.wait(0.4); }
   }
   async on_mstrike(e) {
@@ -326,24 +331,24 @@ export class View {
     if (how === 'pillar') { sfx('holy'); this.fx(6, [p[0], 130, p[2]], [150, 300], { dur: 1.1, orient: 'up', c: c1, c2, over: 1 }); this.fx(2, [p[0], 4, p[2]], 170, { dur: 1, orient: 'flat', c: c1, c2, over: 0 }); await this.wait(0.35); this.rise(p, 40, c1, { top: true, v: 130 }); } else if (how === 'bolt') { sfx('holy'); this.fx(9, [0, 210, -250], 260, { dur: 0.7, c: c1, over: 1 }); await this.wait(0.22); await this.shoot([0, 210, -250], p, { c: c1, c2, dur: 0.24, arc: 0, size: 90, n: 10 }); this.fx(12, p, 240, { dur: 0.6, c: c1, over: 1 }); this.st.flash = 0.2; sfx('fire'); } else if (how === 'arrows') { for (let i = 0; i < 5; i++) { sfx('bow'); const q = [p[0] + RS(24), p[1], p[2] + RS(30)], o = [this.sd(e.p) * RS(160), 150, this.sd(e.p) * 260]; const s = this.shoot(o, q, { arrow: true, dur: 0.32, arc: 70, c: c1, c2, n: 1 }).then(() => { this.fx(12, q, 80, { dur: 0.3, c: c1, over: 1 }); }); await this.wait(0.07); if (i === 4) await s; } } else if (how === 'splash') { sfx('splash'); await this.shoot(from, p, { c: c1, c2, size: 46 }); this.burst(p, 50, { c: c1, up: 170, g: 380 }); this.fx(6, [p[0], 90, p[2]], [100, 200], { dur: 0.7, orient: 'up', c: c2, c2: c1, over: 1 }); } else if (how === 'smith') { for (let i = 0; i < 3; i++) { await this.weapon('club', [p[0], 0, p[2]], this.sd(e.p) * -1, c1, 0.85); sfx('steel'); this.st.shake = 5; this.fx(12, [p[0] + RS(14), 12, p[2] + RS(20)], 150, { dur: 0.35, c: c1, over: 1 }); this.burst(p, 18, { c: c2, up: 150, g: 360, size: 3.5 }); await this.wait(0.17); } } else { sfx('heal'); await this.shoot(from, p, { c: c1, c2, size: 44 }); this.rise(p, 30, c1); }
   }
   owns(p, u) { return this.s.p[p].b.some((a) => a.u === u); }
-  async on_fizzle(e) { const p = this.pos(this.of({ h: e.p })); this.fx(4, [p[0], 40, p[2]], 160, { dur: 1, c: [0.5, 0.5, 0.55], over: 1 }); this.float([p[0], 50, p[2]], 'No target', '', 1.1); await this.wait(0.5); }
+  async on_fizzle(e) { const p = this.pos(this.of({ h: e.p })); this.fx(4, [p[0], 40, p[2]], 160, { dur: 1, c: [0.5, 0.5, 0.55], over: 1 }); this.float([p[0], 50, p[2]], T('No target'), '', 1.1); await this.wait(0.5); }
   async on_hide(e, ap) {
     const c = this.E.get(e.u), i = e.p === this.me ? 0 : 1, sp = this.spot(e.p, 'mist'); sfx('mist'); ap(); this.st.wellB[i] = 1.6; this.fx(8, [sp.x, 12, sp.z], 260, { dur: 1.5, c: [0.75, 0.84, 0.92], orient: 'flat' });
-    await this.fly(c, { dur: 0.7, arc: 60, held: 0, tilt: 0.2 }); this.fx(8, [sp.x, 12, sp.z], 170, { dur: 1.2, c: [0.85, 0.92, 1], orient: 'cam' }); this.st.emit(14, () => ({ p: [sp.x + RS(30), 6, sp.z + RS(40)], v: [RS(26), R(4, 20), RS(26)], size: R(24, 50), grow: 18, c: [0.7, 0.78, 0.86], a: 0.35, life: R(0.8, 1.8), k: 1 })); if (e.p !== this.me) this.float([sp.x, 30, sp.z], 'Hides a card', '', 1.3); await this.wait(0.35);
+    await this.fly(c, { dur: 0.7, arc: 60, held: 0, tilt: 0.2 }); this.fx(8, [sp.x, 12, sp.z], 170, { dur: 1.2, c: [0.85, 0.92, 1], orient: 'cam' }); this.st.emit(14, () => ({ p: [sp.x + RS(30), 6, sp.z + RS(40)], v: [RS(26), R(4, 20), RS(26)], size: R(24, 50), grow: 18, c: [0.7, 0.78, 0.86], a: 0.35, life: R(0.8, 1.8), k: 1 })); if (e.p !== this.me) this.float([sp.x, 30, sp.z], T('Hides a card'), '', 1.3); await this.wait(0.35);
   }
   async on_unmist(e, ap) {
     const c = this.E.get(e.u), i = e.p === this.me ? 0 : 1; if (!c) return; c.limbo = 1; const own = e.p === this.me, see = !e.trap || own; this.st.wellB[i] = 1.5; sfx('mist'); this.fx(8, this.pos(c, 8), 240, { dur: 1.3, c: [0.75, 0.84, 0.92], orient: 'flat' }); c.home = null; ap(); if (see) this.skin(c, e.id, false);
-    if (e.trap) { this.float(this.pos(c, 30), 'Goes back to hand', '', 1.2); await this.wait(0.5); return; }
-    await this.fly(c, { dur: 0.6, to: () => this.show(0.56), held: 1, layer: 60, stay: 1 }); sfx('flip'); this.sheen(c); this.banner(e.bluff ? (own ? 'Your bluff worked' : 'It was a bluff') : 'Out of the Mist', e.bluff ? 'Nobody called it' : '', 'low' + (e.bluff && !own ? ' foe' : ''), 1.7); if (e.bluff) sfx('yes'); await this.wait(own ? 0.75 : 1.05);
+    if (e.trap) { this.float(this.pos(c, 30), T('Goes back to hand'), '', 1.2); await this.wait(0.5); return; }
+    await this.fly(c, { dur: 0.6, to: () => this.show(0.56), held: 1, layer: 60, stay: 1 }); sfx('flip'); this.sheen(c); this.banner(e.bluff ? T(own ? 'Your bluff worked' : 'It was a bluff') : T('Out of the Mist'), e.bluff ? T('Nobody called it') : '', 'low' + (e.bluff && !own ? ' foe' : ''), 1.7); if (e.bluff) sfx('yes'); await this.wait(own ? 0.75 : 1.05);
   }
   async on_back(e, ap) { ap(); const c = this.E.get(e.u); if (!c) return; if (e.p !== this.me) c.k.tex = c.k.tex; sfx('card'); await this.fly(c, { dur: 0.42, arc: 40, layer: 5 }); this.apply(e.s); }
   toDis(e) { return this.spot(e.p, 'dis', { y: 8 }); }
-  async on_trash(e, ap) { const c = this.E.get(e.u); if (c) { if (e.full) this.float(this.pos(c, 20), 'No room', 'bad'); c.limbo = 1; sfx('card'); await this.fly(c, { dur: 0.4, to: this.toDis(e), held: 0, arc: 30 }); c.limbo = 0; } ap(); }
+  async on_trash(e, ap) { const c = this.E.get(e.u); if (c) { if (e.full) this.float(this.pos(c, 20), T('No room'), 'bad'); c.limbo = 1; sfx('card'); await this.fly(c, { dur: 0.4, to: this.toDis(e), held: 0, arc: 30 }); c.limbo = 0; } ap(); }
   async on_discard(e, ap) { const c = this.E.get(e.u); if (c) { this.skin(c, e.id, false); c.limbo = 1; sfx('card'); await this.fly(c, { dur: 0.4, to: this.toDis(e), held: 0, arc: 60, tilt: 0.3 }); c.limbo = 0; } ap(); }
   async on_level(e, ap) {
     const c = this.E.get(e.u), o = this.E.get(e.on), d = BY_ID[e.id]; if (!c) return; c.limbo = 1; if (e.p !== this.me) this.skin(c, e.id, false); c.home = null; const b = o ? { ...o.k } : null, p = o ? this.pos(o) : [0, 0, 0]; sfx('lift'); await this.fly(c, { dur: 0.35, to: () => this.show(0.5), held: 1, layer: 60, stay: 1 }); await this.wait(e.p === this.me ? 0.15 : 0.8);
     sfx('sigil'); this.fx(2, [p[0], 3, p[2]], 240, { dur: 1.3, orient: 'flat', c: [1, 0.82, 0.35], c2: [1, 1, 0.8], over: -1 }); if (b) await this.fly(c, { dur: 0.32, to: { ...b, spin: b.spin, y: 6 }, held: 0, ease: E.in, stay: 1 });
-    ap(); c.busy = 0; this.slam(c, 1.1, [1, 0.8, 0.35]); this.fx(6, [p[0], 120, p[2]], [150, 270], { dur: 1, orient: 'up', c: [1, 0.85, 0.4], c2: [1, 0.55, 0.2], over: 1 }); this.rise(p, 46, [1, 0.82, 0.35], { v: 110 }); this.float([p[0], 40, p[2]], 'Level Up', 'gold big', 1.4); sfx('buff'); this.sheen(c); await this.wait(0.55);
+    ap(); c.busy = 0; this.slam(c, 1.1, [1, 0.8, 0.35]); this.fx(6, [p[0], 120, p[2]], [150, 270], { dur: 1, orient: 'up', c: [1, 0.85, 0.4], c2: [1, 0.55, 0.2], over: 1 }); this.rise(p, 46, [1, 0.82, 0.35], { v: 110 }); this.float([p[0], 40, p[2]], T('Level Up'), 'gold big', 1.4); sfx('buff'); this.sheen(c); await this.wait(0.55);
   }
 
   solid(o) { const m = { r: [0, 0, 0], s: 1, a: 1, top: 1, ...o }; this.st.solids.push(m); return m; }
@@ -386,59 +391,59 @@ export class View {
   }
   async on_trap(e, ap) {
     const c = this.E.get(e.u) || this.ent(e.u), a = this.E.get(e.on), i = e.p === this.me ? 0 : 1; c.limbo = 1; if (c.fresh) { c.fresh = 0; Object.assign(c.k, this.spot(e.p, 'mist', { flip: PI })); } this.skin(c, e.id, false); this.st.wellB[i] = 1.6; sfx('trap'); this.fx(8, this.pos(c, 10), 260, { dur: 1.1, c: [0.75, 0.84, 0.92], orient: 'flat' }); this.st.shake = 8;
-    if (!e.called) { this.banner('Trap!', BY_ID[e.id].name, 'foe low', 1.6); await this.fly(c, { dur: 0.35, to: () => this.show(0.56), held: 1, layer: 60, stay: 1 }); this.sheen(c); await this.wait(0.75); }
+    if (!e.called) { this.banner(T('Trap!'), BY_ID[e.id].name, 'foe low', 1.6); await this.fly(c, { dur: 0.35, to: () => this.show(0.56), held: 1, layer: 60, stay: 1 }); this.sheen(c); await this.wait(0.75); }
     this.fly(c, { dur: 0.4, to: this.toDis(e), held: 0, arc: 30 }).then(() => { c.limbo = 0; this.kill(e.u); }); if (a) { const p = this.pos(a, 6);
       if (e.id === 'shield-faith') { this.guardUp([p[0], 0, p[2]], this.sd(1 - e.p), 0.8, [1, 0.75, 0.3]); this.fx(11, p, 210, { dur: 1.1, c: [1, 0.86, 0.45], over: 1 }); this.fx(0, p, 260, { dur: 0.6, c: [1, 0.85, 0.4], over: 1 }); await this.wait(0.2); } else { await this.spikes([p[0], 0, p[2]]); for (let n = 0; n < 4; n++) { sfx('bow'); this.shoot([p[0] + RS(180), 120, p[2] + RS(130)], [p[0] + RS(16), p[1], p[2] + RS(20)], { arrow: true, dur: 0.22, arc: 10, c: [1, 0.4, 0.2], c2: [0.8, 0.2, 0.1], n: 1 }); await this.wait(0.06); } await this.wait(0.18); this.fx(5, p, 170, { dur: 0.4, c: [1, 0.35, 0.15], over: 1 }); this.impact(p, 1); } }
     ap(); if (a) this.fly(a, { dur: 0.35 });
   }
-  async on_redirect(e) { const c = this.E.get(e.u), h = this.E.get('h' + e.p); if (!c || !h) return; this.float(this.pos(h, 40), 'Minions! Minions!', 'gold big', 1.4); sfx('lift'); await this.fly(c, { dur: 0.3, to: { ...c.k, x: h.k.x, y: 30, z: h.k.z - this.sd(e.p) * 50, spin: 0 }, arc: 30, stay: 1 }); this.impact(this.pos(c), 0.8); this.wait(0.35).then(() => { if (this.E.get(e.u) === c) this.fly(c, { dur: 0.35 }); }); }
+  async on_redirect(e) { const c = this.E.get(e.u), h = this.E.get('h' + e.p); if (!c || !h) return; this.float(this.pos(h, 40), BY_ID.grizznak.trait[0], 'gold big', 1.4); sfx('lift'); await this.fly(c, { dur: 0.3, to: { ...c.k, x: h.k.x, y: 30, z: h.k.z - this.sd(e.p) * 50, spin: 0 }, arc: 30, stay: 1 }); this.impact(this.pos(c), 0.8); this.wait(0.35).then(() => { if (this.E.get(e.u) === c) this.fly(c, { dur: 0.35 }); }); }
   async on_call(e, ap) {
-    const st = this.st, c = this.E.get(e.u), i = e.o === this.me ? 0 : 1; if (!c) return; c.limbo = 1; c.home = null; c.k.tex = null; sfx('call'); this.banner(e.p === this.me ? 'You call it!' : `${this.nm(e.p)} calls it!`, e.o === this.me ? 'Your card in the Mist' : `${this.nm(e.o)}'s card in the Mist`, 'low', 1.5); st.wellB[i] = 2; this.fx(8, this.pos(c, 12), 420, { dur: 1.6, c: [0.75, 0.84, 0.92], orient: 'flat' }); this.focus([SL.mist, 0, Z * this.sd(e.o)], [0, 0, 0], { el: 44, t: 0.8, min: 420 }); this.tween(2.6, (_, t) => { st.fogBoost = Math.sin(t * PI) * 0.5; }, E.lin);
+    const st = this.st, c = this.E.get(e.u), i = e.o === this.me ? 0 : 1; if (!c) return; c.limbo = 1; c.home = null; c.k.tex = null; sfx('call'); this.banner(e.p === this.me ? T('You call it!') : T('{name} calls it!', { name: this.nm(e.p) }), e.o === this.me ? T('Your card in the Mist') : T("{name}'s card in the Mist", { name: this.nm(e.o) }), 'low', 1.5); st.wellB[i] = 2; this.fx(8, this.pos(c, 12), 420, { dur: 1.6, c: [0.75, 0.84, 0.92], orient: 'flat' }); this.focus([SL.mist, 0, Z * this.sd(e.o)], [0, 0, 0], { el: 44, t: 0.8, min: 420 }); this.tween(2.6, (_, t) => { st.fogBoost = Math.sin(t * PI) * 0.5; }, E.lin);
     ap(); await this.fly(c, { dur: 0.6, to: () => ({ ...this.show(0.6), flip: PI }), held: 1, layer: 60, stay: 1 }); await this.tween(0.55, (_, t) => { c.k.wob = t; c.k.tilt = Math.sin(t * 40) * 0.02 * t; }, E.lin); c.k.wob = 0; this.skin(c, e.id, false); sfx('flip'); await this.fly(c, { dur: 0.28, to: () => this.show(0.6), held: 1, layer: 60, stay: 1 });
-    const good = e.bluff ? e.p === this.me : e.o === this.me, p = this.pos(c), col = e.bluff ? [1, 0.25, 0.12] : [1, 0.85, 0.4]; this.fx(12, p, 420, { dur: 0.8, c: col, over: 1 }); st.shake = 12; st.flash = 0.18; this.sheen(c); this.banner(e.bluff ? 'A bluff!' : 'No bluff!', `${this.nm(e.bluff ? e.o : e.p)} ${(e.bluff ? e.o : e.p) === this.me ? 'take' : 'takes'} ${e.n} damage`, 'low ' + (good ? 'gold' : 'foe'), 2.1); sfx(good ? 'yes' : 'no'); await this.wait(1.05);
+    const good = e.bluff ? e.p === this.me : e.o === this.me, p = this.pos(c), col = e.bluff ? [1, 0.25, 0.12] : [1, 0.85, 0.4]; this.fx(12, p, 420, { dur: 0.8, c: col, over: 1 }); st.shake = 12; st.flash = 0.18; this.sheen(c); this.banner(T(e.bluff ? 'A bluff!' : 'No bluff!'), T((e.bluff ? e.o : e.p) === this.me ? 'You take {n} damage' : '{name} takes {n} damage', { name: this.nm(e.bluff ? e.o : e.p), n: e.n }), 'low ' + (good ? 'gold' : 'foe'), 2.1); sfx(good ? 'yes' : 'no'); await this.wait(1.05);
     const L = this.of({ h: e.bluff ? e.o : e.p }); await this.shoot(p, this.pos(L, 10), { c: [1, 0.75, 0.25], c2: [1, 0.9, 0.5], dur: 0.3, arc: 10, size: 90, n: 10 }); this.fx(6, [L.k.x, 130, L.k.z], [140, 280], { dur: 0.8, orient: 'up', c: [1, 0.75, 0.3], c2: [1, 0.35, 0.1], over: 1 });
   }
-  async on_look(e) { const w = this.of({ h: e.p }); this.fx(9, this.pos(w, 40), 200, { dur: 0.8, c: [1, 0.8, 0.4], over: 1 }); sfx('coin'); if (e.p === this.me) { this.o.onlook && (await this.o.onlook(e)); } else { this.float(this.pos(w, 40), e.lantern ? 'Looks at your Mist card' : 'Looks at your hand and Mist', '', 1.7); await this.wait(1); } }
-  async on_steal(e, ap) { const c = this.E.get(e.u); if (c) this.fx(8, this.pos(c, 8), 200, { dur: 1, c: [0.35, 0.28, 0.45], orient: 'flat' }); ap(); sfx('lift'); await this.fly(this.E.get(e.u), { dur: 0.7, arc: 80 }); sfx('coin'); this.float(this.pos(this.E.get(e.u), 30), 'Stolen!', 'gold big'); await this.wait(0.3); }
+  async on_look(e) { const w = this.of({ h: e.p }); this.fx(9, this.pos(w, 40), 200, { dur: 0.8, c: [1, 0.8, 0.4], over: 1 }); sfx('coin'); if (e.p === this.me) { this.o.onlook && (await this.o.onlook(e)); } else { this.float(this.pos(w, 40), T(e.lantern ? 'Looks at your Mist card' : 'Looks at your hand and Mist'), '', 1.7); await this.wait(1); } }
+  async on_steal(e, ap) { const c = this.E.get(e.u); if (c) this.fx(8, this.pos(c, 8), 200, { dur: 1, c: [0.35, 0.28, 0.45], orient: 'flat' }); ap(); sfx('lift'); await this.fly(this.E.get(e.u), { dur: 0.7, arc: 80 }); sfx('coin'); this.float(this.pos(this.E.get(e.u), 30), T('Stolen!'), 'gold big'); await this.wait(0.3); }
 
   /* ================================================== numbers */
   async on_hit(e, ap) {
     const t = this.of(e.r); if (!t) return ap(); const p = this.pos(t, 10), c = TY[e.typ || ''] || TY[''], hero = e.r.h !== undefined;
     if (!e.n) { this.fx(11, p, 130, { dur: 0.7, c: [0.6, 0.8, 1], over: 1 }); sfx('shield'); this.float([p[0], 34, p[2]], '0', '', 1); ap(); await this.wait(0.2); return; }
-    this.float([p[0] + RS(8), 36, p[2]], `\u2212${e.n}`, 'dmg' + (e.n >= 6 ? ' xl' : ''), 1.35); if (e.weak) this.float([p[0], 66, p[2] - 14], `Weak to ${e.typ}`, e.typ === 'Fire' ? 'fire' : 'gold', 1.4); this.pulse(t, 'flash', 0.75, 0.3);
+    this.float([p[0] + RS(8), 36, p[2]], `\u2212${e.n}`, 'dmg' + (e.n >= 6 ? ' xl' : ''), 1.35); if (e.weak) this.float([p[0], 66, p[2] - 14], T('Weak to {x}', { x: T(e.typ) }), e.typ === 'Fire' ? 'fire' : 'gold', 1.4); this.pulse(t, 'flash', 0.75, 0.3);
     if (e.typ === 'Fire') { this.fx(3, [p[0], 32, p[2] + 14], [100, 110], { dur: 0.7, orient: 'up', c, c2: [0.9, 0.15, 0.02], over: 1 }); this.burst(p, 16, { c, up: 130, g: 0, turb: 100 }); } else if (e.typ === 'Radiant') { this.burst(p, 26, { c, up: 110, g: 30, size: 4 }); this.fx(1, p, 170, { dur: 0.5, c, over: 1 }); } else if (e.typ === 'Curse') { this.fx(4, [p[0], 20, p[2]], 130, { dur: 0.9, c: [0.4, 0.2, 0.7], over: 1 }); this.burst(p, 16, { c, g: 0 }); } else this.burst(p, 12, { c: [1, 0.3, 0.14], up: 90 });
     if (hero) { this.st.shake = Math.max(this.st.shake, 5 + e.n); sfx('hit', 0.6 + e.n * 0.07); if (e.r.h === this.me) this.st.hurt = clamp(0.35 + e.n * 0.07, 0, 1); this.jolt(t, RS(8), 6); if (e.n >= 7) this.st.ripple(p, 1); } else if (!this.ctx) sfx('hit', 0.5); ap(); await this.wait(this.next('hit') ? 0.09 : 0.3);
   }
   async on_heal(e, ap) { const t = this.of(e.r); ap(); if (!t || !e.n) return; const p = this.pos(t, 4), c = [0.4, 1, 0.5]; this.float([p[0], 34, p[2]], `+${e.n}`, 'heal', 1.3); this.rise(p, 22, c); this.fx(1, p, 150, { dur: 0.7, orient: 'flat', c, over: 0 }); sfx('heal'); await this.wait(this.next('heal', 'buff') ? 0.12 : 0.32); }
-  async on_buff(e, ap) { const t = this.E.get(e.u); ap(); if (!t) return; const p = this.pos(t, 4), c = [1, 0.8, 0.32]; this.float([p[0], 34, p[2]], [e.da ? `+${e.da} Attack` : '', e.dh ? `+${e.dh} health` : ''].filter(Boolean).join('  '), 'gold', 1.35); this.sheen(t, 0.7); this.rise(p, 18, c, { v: 100 }); this.fx(0, [p[0], 3, p[2]], 150, { dur: 0.5, orient: 'flat', c, over: -1 }); sfx('buff'); await this.wait(this.next('buff', 'kw') ? 0.11 : 0.34); }
-  async on_kw(e, ap) { const t = this.E.get(e.u); ap(); if (!t) return; const p = this.pos(t, 4); if (e.k === 'guard') { this.guardUp([p[0], 0, p[2]], -Math.sign(p[2]) || 1, 0.7); } else if (e.k === 'hidden') this.fx(8, [p[0], 12, p[2]], 170, { dur: 1.4, c: [0.75, 0.84, 0.92], orient: 'flat' }); this.float([p[0], 54, p[2]], e.k[0].toUpperCase() + e.k.slice(1), '', 1.2); await this.wait(0.12); }
-  async on_cond(e, ap) { const t = this.E.get(e.u); ap(); if (!t) return; const p = this.pos(t, 4); this.dust(p, 14); this.float([p[0], 48, p[2]], 'Prone', 'bad', 1.4); sfx('slam', 0.6); await this.wait(0.25); }
-  async on_wbuff(e, ap) { ap(); const t = this.of({ w: e.p }); if (!t) return; const p = this.pos(t, 4); this.float([p[0], 34, p[2]], '+2 Attack', 'gold'); this.burst(p, 24, { c: [1, 0.7, 0.3], up: 150, g: 360, size: 3.5 }); this.sheen(t); sfx('steel'); await this.wait(0.35); }
+  async on_buff(e, ap) { const t = this.E.get(e.u); ap(); if (!t) return; const p = this.pos(t, 4), c = [1, 0.8, 0.32]; this.float([p[0], 34, p[2]], [e.da ? T('+{n} Attack', { n: e.da }) : '', e.dh ? T('+{n} health', { n: e.dh }) : ''].filter(Boolean).join('  '), 'gold', 1.35); this.sheen(t, 0.7); this.rise(p, 18, c, { v: 100 }); this.fx(0, [p[0], 3, p[2]], 150, { dur: 0.5, orient: 'flat', c, over: -1 }); sfx('buff'); await this.wait(this.next('buff', 'kw') ? 0.11 : 0.34); }
+  async on_kw(e, ap) { const t = this.E.get(e.u); ap(); if (!t) return; const p = this.pos(t, 4); if (e.k === 'guard') { this.guardUp([p[0], 0, p[2]], -Math.sign(p[2]) || 1, 0.7); } else if (e.k === 'hidden') this.fx(8, [p[0], 12, p[2]], 170, { dur: 1.4, c: [0.75, 0.84, 0.92], orient: 'flat' }); this.float([p[0], 54, p[2]], kw(e.k), '', 1.2); await this.wait(0.12); }
+  async on_cond(e, ap) { const t = this.E.get(e.u); ap(); if (!t) return; const p = this.pos(t, 4); this.dust(p, 14); this.float([p[0], 48, p[2]], kw('prone'), 'bad', 1.4); sfx('slam', 0.6); await this.wait(0.25); }
+  async on_wbuff(e, ap) { ap(); const t = this.of({ w: e.p }); if (!t) return; const p = this.pos(t, 4); this.float([p[0], 34, p[2]], T('+{n} Attack', { n: 2 }), 'gold'); this.burst(p, 24, { c: [1, 0.7, 0.3], up: 150, g: 360, size: 3.5 }); this.sheen(t); sfx('steel'); await this.wait(0.35); }
   async on_help(e) { const a = this.E.get(e.u), b = this.E.get(e.on); if (!a || !b) return; this.jolt(a, 6, 0); sfx('sigil'); await this.shoot(this.pos(a, 10), this.pos(b, 6), { c: [0.7, 0.75, 1], c2: [1, 1, 1], dur: 0.28 }); }
   async on_power(e, ap) {
     const h = this.E.get('h' + e.p), H = BY_ID[e.hero], c = COL[H.fac], p = this.pos(h); ap(); sfx('sigil'); this.float([p[0], 50, p[2]], e.trait ? H.trait[0] : H.power[0], 'gold big', 1.5); this.fx(2, [p[0], 4, p[2]], 230, { dur: 1.1, orient: 'flat', c, c2: [1, 1, 0.8], over: 1 }); this.pulse(h, 'flash', 0.6, 0.5); this.sheen(h); if (!e.trait) { this.fly(h, { dur: 0.5, arc: 30, ease: E.lin }); await this.wait(0.35); }
     const t = this.of(e.r); if (t && t !== h) await this.shoot([p[0], 24, p[2]], this.pos(t, 6), { c, c2: [1, 1, 0.8], dur: 0.28, size: 50 }); else await this.wait(0.15); this.ctx = null;
   }
-  async on_rest(e, ap) { ap(); const p = this.pos(this.of({ h: e.p })); this.fx(1, [p[0], 8, p[2]], 200, { dur: 0.9, orient: 'flat', c: [1, 0.6, 0.25] }); this.rise(p, 12, [1, 0.6, 0.25]); this.float([p[0], 40, p[2]], 'Rests', '', 1); sfx('heal'); await this.wait(0.2); }
-  async on_sun(e, ap) { ap(); const c = this.coins['day' + e.p]; this.fx(2, [c.tx, 6, c.tz], 120, { dur: 1.1, orient: 'flat', c: [1, 0.8, 0.35], c2: [1, 1, 0.8], over: 1 }); this.float([c.tx + 20, 30, c.tz], e.s.p[e.p].extra ? 'An extra card' : 'Day +2', 'gold'); sfx('coin'); await this.wait(0.4); }
+  async on_rest(e, ap) { ap(); const p = this.pos(this.of({ h: e.p })); this.fx(1, [p[0], 8, p[2]], 200, { dur: 0.9, orient: 'flat', c: [1, 0.6, 0.25] }); this.rise(p, 12, [1, 0.6, 0.25]); this.float([p[0], 40, p[2]], T('Rests'), '', 1); sfx('heal'); await this.wait(0.2); }
+  async on_sun(e, ap) { ap(); const c = this.coins['day' + e.p]; this.fx(2, [c.tx, 6, c.tz], 120, { dur: 1.1, orient: 'flat', c: [1, 0.8, 0.35], c2: [1, 1, 0.8], over: 1 }); this.float([c.tx + 20, 30, c.tz], T(e.s.p[e.p].extra ? 'An extra card' : 'Day +2'), 'gold'); sfx('coin'); await this.wait(0.4); }
   async on_bounty(e, ap) {
-    const u = `b${e.p}${e.id}`, c = this.E.get(u); if (c) c.limbo = 1; ap(); this.ctx = null; if (!c) return; this.skin(c, e.id, false); sfx('yes'); this.banner('Bounty', BY_ID[e.id].bounty, 'gold low', 2); await this.fly(c, { dur: 0.45, to: () => this.show(0.56), held: 1, layer: 60, stay: 1 }); this.sheen(c); await this.wait(1.05); c.k.burn = [1, 0.8, 0.3]; const p = this.pos(c), h = this.pos(this.of({ h: e.p }));
+    const u = `b${e.p}${e.id}`, c = this.E.get(u); if (c) c.limbo = 1; ap(); this.ctx = null; if (!c) return; this.skin(c, e.id, false); sfx('yes'); this.banner(T('Bounty'), BY_ID[e.id].bounty, 'gold low', 2); await this.fly(c, { dur: 0.45, to: () => this.show(0.56), held: 1, layer: 60, stay: 1 }); this.sheen(c); await this.wait(1.05); c.k.burn = [1, 0.8, 0.3]; const p = this.pos(c), h = this.pos(this.of({ h: e.p }));
     await this.tween(0.5, (_, t) => { c.k.diss = t; this.st.emit(3, () => ({ p: [p[0] + RS(34), p[1] + RS(26), p[2]], v: [(h[0] - p[0]) * 1.4, (h[1] - p[1]) * 1.2, (h[2] - p[2]) * 1.4], size: R(3, 8), c: [1, 0.8, 0.35], life: R(0.4, 0.8), top: true })); }, E.lin); this.kill(u);
   }
   async on_slain(e, ap) {
     const c = this.E.get(e.u); if (!c) return ap(); c.limbo = 1; const p = this.pos(c), st = this.st; sfx('growl'); sfx('die'); st.shake = 14; c.busy = 1; ++c.tok; await this.tween(0.45, (_, t) => { c.k.x = p[0] + RS(5) * t; c.k.z = p[2] + RS(5) * t; c.k.flash = t * 0.8; }, E.lin); this.fx(13, [p[0], 30, p[2]], 620, { dur: 1.5, c: [1, 0.8, 0.4], over: 1 }); this.st.chunks(p, 26, { v: 220, up: 240, s: 4.5 }); this.fx(12, [p[0], 16, p[2]], 340, { dur: 0.7, c: [1, 0.7, 0.3], over: 1 }); this.burst(p, 80, { c: [1, 0.65, 0.25], sp: 240, up: 160 }); st.ripple(p, 1.2); st.flash = 0.25; this.dust(p, 26, [0.3, 0.32, 0.4], 50);
-    this.banner(`${BY_ID[e.id].name} is slain`, `${this.nm(e.p)} ${e.p === this.me ? 'take' : 'takes'} the Bounty at the next Dawn`, 'gold low', 1.9); const k = c.k; this.kill(e.u); ap(); const b = this.E.get(`b${e.p}${e.id}`); if (b) { Object.assign(b.k, { x: k.x, y: 40, z: k.z, s: 1.1 }); await this.wait(0.35); await this.fly(b, { dur: 0.6, arc: 60, turn: 1 }); } await this.wait(0.5);
+    this.banner(T('{name} is slain', { name: BY_ID[e.id].name }), T(e.p === this.me ? 'You take the Bounty at the next Dawn' : '{name} takes the Bounty at the next Dawn', { name: this.nm(e.p) }), 'gold low', 1.9); const k = c.k; this.kill(e.u); ap(); const b = this.E.get(`b${e.p}${e.id}`); if (b) { Object.assign(b.k, { x: k.x, y: 40, z: k.z, s: 1.1 }); await this.wait(0.35); await this.fly(b, { dur: 0.6, arc: 60, turn: 1 }); } await this.wait(0.5);
   }
   async on_die(e, ap) {
     const c = this.E.get(e.u); if (!c) return ap(); c.limbo = 1; ++c.tok; c.busy = 1; const p = this.pos(c), k = c.k; k.burn = this.ctx && this.ctx.how === 'wave' ? [1, 0.4, 0.08] : [1, 0.5, 0.2];
-    if (e.to === 'hand') { this.float([p[0], 40, p[2]], 'Runs away!', '', 1.3); sfx('lift'); c.busy = 0; c.limbo = 0; ap(); await this.fly(this.E.get(e.u), { dur: 0.6, arc: 90, turn: 0 }); return; }
+    if (e.to === 'hand') { this.float([p[0], 40, p[2]], T('Runs away!'), '', 1.3); sfx('lift'); c.busy = 0; c.limbo = 0; ap(); await this.fly(this.E.get(e.u), { dur: 0.6, arc: 90, turn: 0 }); return; }
     sfx('die'); c.dead = 1; this.st.chunks(p, 8, { s: 4, up: 150 }); k.layer = 3; const run = this.tween(0.85, (_, t) => { k.shat = 0.001 + t * 0.95; k.diss = Math.max(0, t * 1.5 - 0.5); k.flash = Math.max(0, 0.5 - t * 3); if (t < 0.85) this.st.emit(2, () => ({ p: [p[0] + RS(34), 10, p[2] + RS(46)], v: [RS(24), R(20, 100), RS(24)], g: -20, size: R(2.5, 7), c: k.burn, life: R(0.5, 1.2), turb: 90 })); }, E.lin).then(() => { c.limbo = 0; this.kill(e.u); }); this.st.emit(10, () => ({ p: [p[0] + RS(30), 8, p[2] + RS(40)], v: [RS(20), R(8, 40), RS(20)], size: R(20, 44), grow: 20, c: [0.1, 0.09, 0.1], a: 0.4, life: R(0.7, 1.4), k: 1 }));
     if (this.next('die')) await this.wait(0.14); else await run; const keep = c.limbo; ap(); if (keep) c.home = null;
   }
   async on_win(e, ap) {
     ap(); const st = this.st, lo = e.p < 0 ? [0, 1] : [1 - e.p]; await this.wait(0.35); for (const p of lo) { const h = this.E.get('h' + p); if (!h) continue; h.limbo = 1; h.busy = 1; ++h.tok; const a = this.pos(h), k = h.k; k.burn = [1, 0.4, 0.15]; sfx('die'); st.shake = 18; this.tween(1.7, (_, t) => { k.y = 1 + 50 * E.out(t); k.diss = Math.max(0, t * 1.3 - 0.3); k.flash = t * 0.4; this.st.emit(4, () => ({ p: [a[0] + RS(32), k.y, a[2] + RS(44)], v: [RS(80), R(20, 160), RS(80)], size: R(3, 9), c: [1, 0.5, 0.2], life: R(0.6, 1.6), turb: 90, top: true })); }, E.lin); this.fx(12, [a[0], 30, a[2]], 460, { dur: 1, c: [1, 0.5, 0.2], over: 1 }); st.ripple(a, 1.4); }
     await this.wait(1.1); if (e.p >= 0) { const w = this.pos(this.of({ h: e.p })); this.fx(13, [w[0], 60, w[2]], 900, { dur: 3, c: [1, 0.82, 0.45], over: 1 }); this.rise(w, 70, [1, 0.82, 0.4], { v: 150, w: 60 }); } this.endNight(1.5); this.look('end', 1.6); if (e.p >= 0) this.hourTo(e.p === this.me ? 0.12 : 0.7); sfx(e.p === this.me ? 'win' : 'lose');
-    this.banner(e.p < 0 ? 'A draw' : e.p === this.me ? 'Victory' : 'Defeat', e.p < 0 ? 'Both heroes fall' : `${BY_ID[e.s.p[e.p].hero].name} wins the duel`, e.p === this.me ? 'gold' : 'night', 3); await this.wait(2.4);
+    this.banner(T(e.p < 0 ? 'A draw' : e.p === this.me ? 'Victory' : 'Defeat'), e.p < 0 ? T('Both heroes fall') : T('{name} wins the duel', { name: BY_ID[e.s.p[e.p].hero].name }), e.p === this.me ? 'gold' : 'night', 3); await this.wait(2.4);
   }
 }
 export { SL, Z, A, PI };

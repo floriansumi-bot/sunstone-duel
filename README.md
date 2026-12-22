@@ -6,15 +6,20 @@ A two-player card game in the browser: Open Quest, rules and cards v0.4.
 
 Open a table, send your friend the link or the 5-letter code, and both press Start. No account is needed.
 You can also play the computer: easy, medium or hard.
+It plays in English or French (first screen, or Menu during a game). Two friends can each use their own language at the same table.
 Moves travel through public MQTT relays (HiveMQ, EMQX, Mosquitto, Eclipse).
 
 There is no build step: every push to `main` updates the site.
 
 | File | What it holds |
 | --- | --- |
-| `cards.js` | every card, hero, monster and Location |
+| `cards.js` | every card, hero, monster and Location, in English |
+| `cards-fr.js` | the French name and text of each card. When a card changes, change both files |
+| `fr.js`, `lang.js` | the French buttons, messages and rule words, and the language switch |
 | `engine.js` | the rules |
 | `ai.js`, `ai-worker.js` | the computer opponent and its three levels |
 | `view.js` | the animation of each event |
 | `gl.js`, `mesh.js` | the 3D table, light, mist and models |
 | `net.js` | online play |
+
+The French links are `?lang=fr`; `?lang=en` forces English.

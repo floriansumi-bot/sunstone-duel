@@ -1,5 +1,6 @@
 /* Draws the card faces: Minimal Bold, the sun with tiny rays, a colour per type of card. */
-import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=b9a48944';
+import { BY_ID, FAC_NAME, REMIND } from './cards.js?v=86bca657';
+import { t, kw, lang } from './lang.js?v=86bca657';
 export const W = 512, H = 715;
 const GOLD = '#f5c542', RED = '#ff6b4a', GRN = '#6fe08a';
 const FOCUS = { jory: 0.68, bryn: 0.6, ansel: 0.52, corwin: 0.52, 'corwin-healed': 0.42, maren: 0.55, cutthroat: 0.6, fisher: 0.44, 'm-ghoul': 0.42, 'm-spider': 0.72, 'm-ogre': 0.5, 'm-eel': 0.52, militia: 0.55, oswin: 0.46, sunstone: 0.62, 'goblin-minion': 0.38, archer: 0.56, wolf: 0.32, stirge: 0.5, burn: 0.6, rider: 0.55, lantern: 0.52, tracks: 0.45, stolen: 0.5, forge: 0.5, 'guiding-bolt': 0.5, battleaxe: 0.45, scimitar: 0.62, 'wolf-pup': 0.62, 'loc-square': 0.4, 'loc-watch': 0.62, potion: 0.55, hoard: 0.45, 'holy-water': 0.55, 'm-stirges': 0.5, dawnbreak: 0.62 };
@@ -27,7 +28,7 @@ function layout(c, text, size, width, fam = 'Crimson', it = '') {
       const sp = c.measureText(' ').width;
       for (const [i, w] of part.split(' ').entries()) {
         const ww = c.measureText(w).width, gap = i ? sp : 0;
-        if (x + gap + ww > width && line.length && w) { lines.push(line); line = []; x = 0; line.push([w, 0, bold]); x = ww; } else if (w || i) { line.push([w, x + gap, bold]); x += gap + ww; }
+        if (x + gap + ww > width && line.length && w && !(i === 0 && /^[.,:;!?)]/.test(w))) { lines.push(line); line = []; x = 0; line.push([w, 0, bold]); x = ww; } else if (w || i) { line.push([w, x + gap, bold]); x += gap + ww; }
       }
       bold = !bold;
     }
@@ -73,27 +74,27 @@ export function face(id, { board = false, st = null, canvas = null, hp = null } 
   c.font = `700 ${ns}px Cardo`; c.fillStyle = '#fff'; c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowBlur = 12; c.fillText(nm, 28, y); c.shadowBlur = 0;
   if (sub && y < 400) y += 27;
   if (!board) {
-    const type = d.kind === 'monster' ? `Monster \u00b7 Tier ${'I'.repeat(d.tier)}` : KIND[d.kind] + (d.tribe && d.tribe !== KIND[d.kind] ? ' \u2014 ' + d.tribe : '');
+    const type = d.kind === 'monster' ? `${t('Monster')} \u00b7 ${t('Tier')} ${'I'.repeat(d.tier)}` : t(KIND[d.kind]) + (d.tribe && d.tribe !== KIND[d.kind] ? ' \u2014 ' + t(d.tribe) : '');
     c.font = '700 20px Cardo'; c.letterSpacing = '2px'; c.fillStyle = TYPE[d.kind]; c.fillText(type.toUpperCase(), 28, y + 29); c.letterSpacing = '0px';
-    if (d.weak) { c.font = '700 17px Cardo'; const t = 'Weak to ' + d.weak; c.fillStyle = d.weak === 'Fire' ? '#ff8b4d' : '#ffe08a'; c.fillText(t, W - 28 - c.measureText(t).width, y + 29); }
+    if (d.weak) { c.font = '700 17px Cardo'; const wk = t('Weak to {x}', { x: t(d.weak) }); c.fillStyle = d.weak === 'Fire' ? '#ff8b4d' : '#ffe08a'; c.fillText(wk, W - 28 - c.measureText(wk).width, y + 29); }
     const stat = d.atk != null || d.kind === 'weapon', top = y + 46, bot = stat ? H - 84 : H - 26; let size = 31, L, F, tot; const flav = typo(d.flavor || '');
     const px = 28, wid = W - px * 2;
-    const body = [d.levelup ? `**Level Up on ${d.levelup}.**` : '', d.text, d.bounty ? '**Bounty:** ' + d.bounty : ''].filter(Boolean).join('\n');
+    const body = [d.levelup ? `**${t('Level Up on {x}.', { x: d.levelup })}**` : '', d.text, d.bounty ? `**${t('Bounty:')}** ` + (lang() === 'fr' ? d.bounty[0].toLowerCase() + d.bounty.slice(1) : d.bounty) : ''].filter(Boolean).join('\n');
     for (;;) { L = body ? layout(c, body, size, wid) : []; F = layout(c, flav, size * 0.84, wid, 'Crimson', 'italic'); tot = L.length * size * 1.16 + (F.length ? 8 + F.length * size * 0.84 * 1.14 : 0); if (tot <= bot - top || size < 15) break; size -= 1; }
     let ty = top;
     ty += size * 0.86;
     ty = paint(c, L, px, ty, size, size * 1.16, '#ececec', '', '#fff');
     paint(c, F, px, ty + 6 - size * 0.1, size * 0.84, size * 0.84 * 1.14, '#b3b3b3', 'italic');
   } else {
-    const kws = (st && st.kw ? st.kw : (d.kw || '').split(' ')).filter((x) => x && x !== 'noattack').map((x) => x[0].toUpperCase() + x.slice(1)); let line = kws.join(' \u00b7 ');
+    const kws = (st && st.kw ? st.kw : (d.kw || '').split(' ')).filter((x) => x && x !== 'noattack').map(kw); let line = kws.join(' \u00b7 ');
     if (d.kind === 'weapon' || d.kind === 'relic' || d.kind === 'location') { const L = layout(c, d.text.replace(/\*\*/g, ''), 30, W - 56).slice(0, 5); paint(c, L, 28, 520, 30, 34, '#e6e6e6'); } else if (line) { fit(c, line, '700 $px Cardo', 38, W - 56); c.fillStyle = TYPE[d.kind]; c.fillText(line, 28, 526); }
   }
   // sun power or tier
   if (d.kind === 'monster') { c.font = `700 ${board ? 64 : 46}px Cardo`; c.fillStyle = '#ffd8d2'; c.shadowColor = '#600'; c.shadowBlur = 16; c.fillText('I'.repeat(d.tier), 26, board ? 74 : 58); c.shadowBlur = 0; } else if (d.kind !== 'token' && d.kind !== 'location') sun(c, board ? 72 : 58, board ? 72 : 58, board ? 74 : 56, d.cost);
   // stats
   const big = board ? 132 : 64, by = H - (board ? 34 : 24);
-  const num = (n, x, col, right) => { c.font = `700 ${big}px Cardo`; const w = c.measureText(n).width; c.shadowColor = 'rgba(0,0,0,.95)'; c.shadowBlur = board ? 18 : 8; c.fillStyle = col; const X = right ? x - w : x; c.fillText(n, X, by); if (board) { c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.5)'; c.strokeText(n, X, by); } c.shadowBlur = 0; };
-  if (d.kind === 'weapon') { num(st ? st.atk : d.atk, 28, RED); num(st ? st.uses : d.uses, W - 28, '#e9d6a4', true); c.font = `italic ${board ? 34 : 23}px Cardo`; c.fillStyle = '#e9d6a4'; const uw = board ? 150 : 74; c.fillText('uses', W - 28 - uw - (board ? 0 : 10), by - 4); } else if (d.atk != null) {
+  let numW = 0; const num = (n, x, col, right) => { c.font = `700 ${big}px Cardo`; const w = numW = c.measureText(n).width; c.shadowColor = 'rgba(0,0,0,.95)'; c.shadowBlur = board ? 18 : 8; c.fillStyle = col; const X = right ? x - w : x; c.fillText(n, X, by); if (board) { c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.5)'; c.strokeText(n, X, by); } c.shadowBlur = 0; };
+  if (d.kind === 'weapon') { num(st ? st.atk : d.atk, 28, RED); num(st ? st.uses : d.uses, W - 28, '#e9d6a4', true); c.font = `italic ${board ? 34 : 23}px Cardo`; c.fillStyle = '#e9d6a4'; c.textAlign = 'right'; c.fillText(t('uses'), W - 28 - numW - (board ? 16 : 10), by - 4); c.textAlign = 'left'; } else if (d.atk != null) {
     const a = st ? st.atk : d.atk, h = st ? st.hp : d.hp;
     num(a, 28, st && a > d.atk ? '#ffd24a' : RED); num(h, W - 28, st && h < st.max ? '#ff9a86' : st && st.max > d.hp ? '#b9ffd0' : GRN, true);
   }
@@ -107,8 +108,9 @@ function hero(c, d, board, hp) {
   const v = hp ?? d.hp;
   if (board) { c.font = 'italic 32px Cardo'; c.fillStyle = GOLD; fit(c, d.power[0], 'italic $px Cardo', 34, 300); c.fillText(d.power[0], 28, 566); c.font = '700 150px Cardo'; c.shadowColor = '#000'; c.shadowBlur = 20; c.fillStyle = v <= 10 ? '#ff7a5c' : GRN; const w = c.measureText(v).width; c.fillText(v, W - 28 - w, H - 34); c.shadowBlur = 0; } else {
     c.font = 'italic 24px Cardo'; c.fillStyle = GOLD; c.fillText(typo(d.sub), 28, y + 30); y += 62;
-    const part = (h, t, tag) => { c.font = '700 18px Cardo'; c.letterSpacing = '1.5px'; c.fillStyle = '#fff'; c.fillText(tag.toUpperCase(), 28, y); c.letterSpacing = '0px'; y += 27; const L = layout(c, `**${h}.** ${t}`, 25, W - 56); y = paint(c, L, 28, y, 25, 29, '#ececec', '', '#fff') + 6; };
-    part(d.power[0], d.power[1], 'Hero power, instead of invoking'); part(d.trait[0], d.trait[1], 'Trait');
+    let fs = 25; const tall = (s) => [d.power, d.trait].reduce((n, [h, x]) => n + 27 + layout(c, `**${h}.** ${x}`, s, W - 56).length * s * 1.16 + 6, y); while (fs > 17 && tall(fs) > H - 8) fs--;
+    const part = (h, x, tag) => { c.font = '700 18px Cardo'; c.letterSpacing = '1.5px'; c.fillStyle = '#fff'; c.fillText(tag.toUpperCase(), 28, y); c.letterSpacing = '0px'; y += 27; const L = layout(c, `**${h}.** ${x}`, fs, W - 56); y = paint(c, L, 28, y, fs, fs * 1.16, '#ececec', '', '#fff') + 6; };
+    part(d.power[0], d.power[1], t('Hero power, instead of invoking')); part(d.trait[0], d.trait[1], t('Trait'));
     c.font = '700 64px Cardo'; c.shadowColor = '#000'; c.shadowBlur = 14; c.fillStyle = GRN; const w = c.measureText(v).width; c.fillText(v, W - 26 - w, 70); c.shadowBlur = 0;
   }
   rr(c, 1.5, 1.5, W - 3, H - 3, 21); c.lineWidth = 3; c.strokeStyle = ACC[d.fac] + '66'; c.stroke();
@@ -117,7 +119,7 @@ export function back(wild) {
   const k = document.createElement('canvas'); k.width = W; k.height = H; const c = k.getContext('2d'); rr(c, 0, 0, W, H, 22); c.clip();
   const g = c.createRadialGradient(W / 2, H * 0.42, 10, W / 2, H * 0.42, H * 0.62); (wild ? ['#29443b', '#0f1d19', '#040807'] : ['#26405f', '#0e1a2b', '#05080e']).forEach((x, i) => g.addColorStop([0, 0.58, 1][i], x)); c.fillStyle = g; c.fillRect(0, 0, W, H);
   const im = UI[wild ? 'moon' : 'sun']; if (im) c.drawImage(im, W / 2 - 206, H * 0.41 - 206, 412, 412);
-  c.textAlign = 'center'; c.fillStyle = wild ? '#dfe8f2' : '#f3d589'; c.font = '700 44px Cardo'; c.fillText(wild ? 'The Wilds' : 'Sunstone Duel', W / 2, 538); c.font = 'italic 27px Cardo'; c.fillStyle = wild ? '#9fb4c4' : '#cfae66'; c.fillText('Open Quest', W / 2, 576);
+  c.textAlign = 'center'; c.fillStyle = wild ? '#dfe8f2' : '#f3d589'; c.font = '700 44px Cardo'; c.fillText(wild ? t('The Wilds') : 'Sunstone Duel', W / 2, 538); c.font = 'italic 27px Cardo'; c.fillStyle = wild ? '#9fb4c4' : '#cfae66'; c.fillText('Open Quest', W / 2, 576);
   c.lineWidth = 2.4; c.strokeStyle = wild ? 'rgba(190,210,225,.5)' : 'rgba(233,190,95,.55)'; rr(c, 14, 14, W - 28, H - 28, 14); c.stroke(); return k;
 }
 /** The player mat: health track, day track, the turn, and a place for each card. Units: millimetres. */
@@ -132,20 +134,21 @@ export function mat(fac) {
   for (let i = 0; i < 5200; i++) { c.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.018)' : 'rgba(0,0,0,.05)'; c.fillRect(Math.random() * MAT.w, Math.random() * MAT.h, 0.5 + Math.random() * 2.4, 0.35); }
   rr(c, 2, 2, MAT.w - 4, MAT.h - 4, 4); c.lineWidth = 0.7; c.strokeStyle = 'rgba(217,173,76,.75)'; c.stroke(); rr(c, 3.4, 3.4, MAT.w - 6.8, MAT.h - 6.8, 3); c.lineWidth = 0.3; c.stroke();
   c.translate(MAT.w / 2, MAT.h / 2);
-  const lbl = (t, x, y) => { c.font = '700 4.3px Cardo'; c.letterSpacing = '.7px'; c.fillStyle = '#d9ad4c'; c.textAlign = 'left'; c.fillText(t.toUpperCase(), x, y); c.letterSpacing = '0px'; };
-  lbl('Hero health', -309, -39); c.textBaseline = 'middle';
+  const small = (s, font, size, max, x, y) => { do { c.font = font.replace('$', size); size -= 0.1; } while (c.measureText(s).width > max && size > 3.4); c.fillText(s, x, y); };
+  const lbl = (s, x, y) => { c.font = '700 4.3px Cardo'; c.letterSpacing = '.7px'; c.fillStyle = '#d9ad4c'; c.textAlign = 'left'; c.fillText(s.toUpperCase(), x, y); c.letterSpacing = '0px'; };
+  lbl(t('Hero health'), -309, -39); c.textBaseline = 'middle';
   const bead = (n, x, y, r, gold) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = gold ? 'rgba(240,185,58,.2)' : 'rgba(0,0,0,.28)'; c.fill(); c.lineWidth = 0.42; c.strokeStyle = gold ? '#f0b93a' : 'rgba(217,173,76,.75)'; c.stroke(); c.font = `700 ${r * 0.98}px Cardo`; c.textAlign = 'center'; c.fillStyle = '#efe0ba'; c.fillText(n, x, y + 0.25); };
   for (let n = 30; n >= 1; n--) { const [x, y] = hpPos(n); bead(n, x, y, 4.2); }
-  c.textBaseline = 'alphabetic'; lbl('Your day', -309, 5.6); c.textBaseline = 'middle';
+  c.textBaseline = 'alphabetic'; lbl(t('Your day'), -309, 5.6); c.textBaseline = 'middle';
   for (let n = 1; n <= 9; n++) { const [x, y] = dayPos(n); bead(n + (n === 9 ? '+' : ''), x, y, 4.8, true); }
-  c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.font = 'italic 5px Crimson'; c.fillStyle = '#b9a170'; c.fillText('The highest sun power you can invoke', -309, 27); c.font = '700 6.2px Cardo'; c.letterSpacing = '1.3px'; c.fillStyle = '#e9cf8c'; c.fillText('OPEN QUEST', -309, 40); c.fillText('SUNSTONE DUEL', -309, 48); c.letterSpacing = '0px';
-  for (const [n, t] of [['deck', 'Deck'], ['weapon', 'Weapon'], ['hero', 'Hero'], ['mist', 'The Mist'], ['relic', 'Relic'], ['dis', 'Discard']]) {
+  c.textBaseline = 'alphabetic'; c.textAlign = 'left'; c.fillStyle = '#b9a170'; small(t('The highest sun power you can invoke'), 'italic $px Crimson', 5, 102, -309, 27); c.font = '700 6.2px Cardo'; c.letterSpacing = '1.3px'; c.fillStyle = '#e9cf8c'; c.fillText('OPEN QUEST', -309, 40); c.fillText('SUNSTONE DUEL', -309, 48); c.letterSpacing = '0px';
+  for (const [n, s0] of [['deck', 'Deck'], ['weapon', 'Weapon'], ['hero', 'Hero'], ['mist', 'The Mist'], ['relic', 'Relic'], ['dis', 'Discard']]) {
     const x = MAT.slot[n]; rr(c, x - 31.5, -44, 63, 88, 3); c.setLineDash([2, 1.5]); c.lineWidth = 0.5; c.strokeStyle = n === 'mist' ? 'rgba(170,205,230,.9)' : 'rgba(217,173,76,.6)';
     if (n === 'mist') { g = c.createRadialGradient(x, 6, 2, x, 6, 44); g.addColorStop(0, 'rgba(170,200,225,.3)'); g.addColorStop(1, 'rgba(170,200,225,0)'); c.fillStyle = g; c.fill(); }
-    c.stroke(); c.setLineDash([]); c.font = '700 5.4px Cardo'; c.letterSpacing = '1px'; c.textAlign = 'center'; c.fillStyle = n === 'mist' ? 'rgba(205,226,242,.85)' : 'rgba(233,217,178,.65)'; c.fillText(t.toUpperCase(), x + 0.5, 38); c.letterSpacing = '0px';
+    c.stroke(); c.setLineDash([]); c.font = '700 5.4px Cardo'; c.letterSpacing = '1px'; c.textAlign = 'center'; c.fillStyle = n === 'mist' ? 'rgba(205,226,242,.85)' : 'rgba(233,217,178,.65)'; c.fillText(t(s0).toUpperCase(), x + 0.5, 38); c.letterSpacing = '0px';
   }
   const steps = [['Dawn', 'Day up by 1. Allies upright. Turn over your', 'Mist card. Take your Bounty. Draw a card.'], ['Day: choose one', 'Invoke, hide, rest and draw, or hero power.', 'Free: attack, one Level Up, call the Mist.'], ['Dusk', 'Discard down to 7 cards.', ''], ['Night', 'After both turns, from day 2. The monster', 'strikes the player with more health.']];
-  steps.forEach(([a, b, d], i) => { const [x, y] = stepPos(i); c.fillStyle = 'rgba(217,173,76,.35)'; c.fillRect(x - 1, y - 7.4, 98, 0.25); c.textAlign = 'left'; c.font = '700 5.2px Cardo'; c.letterSpacing = '.8px'; c.fillStyle = '#e9cf8c'; c.fillText(a.toUpperCase(), x, y - 1.4); c.letterSpacing = '0px'; c.font = '4.9px Crimson'; c.fillStyle = '#e0d1ad'; c.fillText(b, x, y + 4.6); if (d) c.fillText(d, x, y + 10); });
+  steps.forEach(([a, b, d], i) => { a = t(a); b = t(b); d = d && t(d); const [x, y] = stepPos(i); c.fillStyle = 'rgba(217,173,76,.35)'; c.fillRect(x - 1, y - 7.4, 98, 0.25); c.textAlign = 'left'; c.font = '700 5.2px Cardo'; c.letterSpacing = '.8px'; c.fillStyle = '#e9cf8c'; c.fillText(a.toUpperCase(), x, y - 1.4); c.letterSpacing = '0px'; c.fillStyle = '#e0d1ad'; small(b, '$px Crimson', 4.9, 97, x, y + 4.6); if (d) small(d, '$px Crimson', 4.9, 97, x, y + 10); });
   return k;
 }
 export { REMIND, FAC_NAME, typo };
