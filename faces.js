@@ -85,7 +85,7 @@ export function face(id, { board = false, st = null, canvas = null, hp = null } 
     ty = paint(c, L, px, ty, size, size * 1.16, '#ececec', '', '#fff');
     paint(c, F, px, ty + 6 - size * 0.1, size * 0.84, size * 0.84 * 1.14, '#b3b3b3', 'italic');
   } else {
-    const kws = (st ? st.kw : (d.kw || '').split(' ')).filter((x) => x && x !== 'noattack').map((x) => x[0].toUpperCase() + x.slice(1)); let line = kws.join(' \u00b7 ');
+    const kws = (st && st.kw ? st.kw : (d.kw || '').split(' ')).filter((x) => x && x !== 'noattack').map((x) => x[0].toUpperCase() + x.slice(1)); let line = kws.join(' \u00b7 ');
     if (d.kind === 'weapon' || d.kind === 'relic' || d.kind === 'location') { const L = layout(c, d.text.replace(/\*\*/g, ''), 30, W - 56).slice(0, 5); paint(c, L, 28, 520, 30, 34, '#e6e6e6'); } else if (line) { fit(c, line, '700 $px Cardo', 38, W - 56); c.fillStyle = TYPE[d.kind]; c.fillText(line, 28, 526); }
   }
   // sun power or tier
