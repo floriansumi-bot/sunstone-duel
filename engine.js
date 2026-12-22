@@ -1,7 +1,7 @@
 /* Sunstone Duel rules v0.5, following the rules sheet and the printed cards.
    A game is a generator that stops whenever a player has to decide something; Game wraps it.
    Same seed + same decisions = same game on both computers, so only decisions travel over the network. */
-import { BY_ID, HEROES, LOCATIONS, MONSTERS, starter } from './cards.js?v=a3ada463';
+import { BY_ID, HEROES, LOCATIONS, MONSTERS, starter } from './cards.js?v=7fd307f8';
 
 export const BOARD = 5, HAND = 7;
 const has = (a, k) => a.kw.includes(k);

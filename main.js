@@ -1,14 +1,14 @@
 /* The screens, the pointer, and the thread that joins rules, animation and network. */
-import * as F from './faces.js?v=a3ada463';
-import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=a3ada463';
-import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=a3ada463';
-import { Bot, LEVELS } from './ai.js?v=a3ada463';
-import { View } from './view.js?v=a3ada463';
-import { sfx, wake, mute, isMuted } from './sound.js?v=a3ada463';
-import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=a3ada463';
-import { say, Record, reportText } from './words.js?v=a3ada463';
-import { lessons, HOLD } from './tutor.js?v=a3ada463';
-import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=a3ada463';
+import * as F from './faces.js?v=7fd307f8';
+import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=7fd307f8';
+import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=7fd307f8';
+import { Bot, LEVELS } from './ai.js?v=7fd307f8';
+import { View } from './view.js?v=7fd307f8';
+import { sfx, wake, mute, isMuted } from './sound.js?v=7fd307f8';
+import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=7fd307f8';
+import { say, Record, reportText } from './words.js?v=7fd307f8';
+import { lessons, HOLD } from './tutor.js?v=7fd307f8';
+import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=7fd307f8';
 
 const $ = (s) => document.querySelector(s), body = document.body;
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('sd-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('sd-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
@@ -106,7 +106,7 @@ class Table {
   /** The computer's move. It gets the decisions made so far, and never looks at what you hold. */
   async think() {
     const g = this.game, n = g.log.length, can = () => !this.dead && !this.moving && this.game === g && g.log.length === n && g.want && g.want.p !== this.me; if (!can()) return;
-    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=a3ada463', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
+    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=7fd307f8', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
     if (!can()) return; if (!a || !g.act(a)) { a = this.bot.pick(g); if (!g.act(a)) return; } this.view.play(g.take());
   }
   get S() { return this.game.S; }
@@ -170,7 +170,10 @@ class Table {
     u.talk.append(...['Hello!', 'Well played', 'Is that a bluff?', 'Ouch!', 'Thinking…', 'Good game'].map((x) => btn(t(x), '', () => { u.talk.hidden = true; this.net.say(x); this.said(this.me, x); })));
     h.append(u.foe, u.me, u.bar, u.talk, u.log, u.side, u.read, u.acts, u.chips, u.ask); this.drawLesson();
   }
-  said(p, x) { const v = this.view, h = v.E.get('h' + p); if (h) v.float(v.pos(h, 40), t(x), 'big', 2.4); sfx('hover'); }
+  /** What a player says stands in a bubble under their name, wherever the camera looks. */
+  said(p, x) {
+    const w = p === this.me ? this.ui.me : this.ui.foe; if (!w) return; for (const o of [w, body]) o.querySelector(':scope > .says')?.remove(); const over = p !== this.me && !$('#modal').hidden, b = el(over ? 'div.says.over' : 'div.says', { role: 'status' }, over ? t('{name}: {n}', { name: this.names[p], n: t(x) }) : t(x)); (over ? body : w).append(b); sfx(p === this.me ? 'hover' : 'yes'); setTimeout(() => { b.classList.add('off'); setTimeout(() => b.remove(), 400); }, p === this.me ? 3000 : 6000);
+  }
   numbers(s) { this.snapS = s; this.ui.acts.style.opacity = s.over || s.phase === 'night' || s.phase === 'setup' || (this.moving && s.cur !== this.me) ? 0 : 1; const line = (q) => t('{day}, hand {h}, deck {d}', { day: t(q.sun !== q.day ? 'Day {n} (counts as {m})' : 'Day {n}', { n: q.day, m: q.sun }), h: q.hand.length, d: q.deck }); for (const [e, p] of [[this.ui.me, this.me], [this.ui.foe, 1 - this.me]]) { e.children[0].textContent = this.names[p]; e.children[1].textContent = s.p[p].day ? line(s.p[p]) : ''; e.children[2].textContent = s.p[p].loud && !s.over ? t('The monster heard this') : ''; e.classList.toggle('act', s.cur === p && s.phase !== 'night' && s.phase !== 'setup' && !s.over); } }
   status() {
     if (!this.moving) this.ui.acts.style.opacity = 1; const A = this.ui.acts, w = this.game && this.game.want; if (!w || this.over) return A.replaceChildren(); if (this.moving) { for (const b of A.querySelectorAll('button')) b.disabled = true; return; }
@@ -274,7 +277,7 @@ class Net {
   hear(m) {
     if (typeof m !== 'object' || m.seat === this.st.seat || typeof m.l !== 'string' || m.l.length > 4000) { if (m && m.seat === this.st.seat && this.st.seat === 1 && !this.st.w && this.onfull) this.maybeFull = 1; return; } if (this.st.w && m.id !== this.st.w) { const gone = this.link && this.link.has ? !this.link.has(this.st.w) : Date.now() - (this.seen || 0) > 9000; if (this.table || !gone) return; this.st.w = null; this.st.r = 0; } if (m.v !== PROTO) { this.onold && this.onold(); return; } if (m.w && m.w !== this.st.id) { this.onfull && this.onfull(); return; } if (!BY_ID[m.h] || !BY_ID[m.h].power) return;
     const first = !this.st.w; this.peer = m; m.n = String(m.n || t('Friend')).slice(0, 20); if (first) { this.st.w = m.id; this.push(); }
-    this.seen = Date.now(); if (m.em && m.em[0] !== this.emSeen) { const old = this.emSeen === undefined; this.emSeen = m.em[0]; if (!old && this.table) this.table.said(1 - this.st.seat, String(m.em[1]).slice(0, 40)); }
+    this.seen = Date.now(); const em = m.em ? m.em[0] : 0; if (em !== this.emSeen) { const old = this.emSeen === undefined; this.emSeen = em; if (!old && em && this.table) this.table.said(1 - this.st.seat, String(m.em[1]).slice(0, 40)); } // what was said before we came is not said again
     this.onpeer && this.onpeer(m); if (this.st.r > (this.table ? this.g : 0) && m.r === this.st.r && m.w === this.st.id) this.start(); else if (this.table) { if (m.x === this.g && !this.table.over) this.table.concede(1 - this.st.seat); this.pull(); if (m.r > this.g && this.table.over && this.table.again && this.st.r === this.g) this.table.again.lastChild.textContent = t('{name} is ready', { name: m.n }); }
   }
   start() {

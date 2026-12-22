@@ -1,4 +1,4 @@
-import { gothic, gothicGlass, dragon, dragonGlass } from './lanterns.js?v=a3ada463';
+import { gothic, gothicGlass, dragon, dragonGlass } from './lanterns.js?v=7fd307f8';
 /* Small solid models, built in code: blades, arrows, claws, shields, stones. Each vertex: place, normal, colour, glow. Units are millimetres. */
 const sub = (a, b) => a.map((v, i) => v - b[i]), cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], nm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
 class B {
