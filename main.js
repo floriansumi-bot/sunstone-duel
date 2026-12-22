@@ -2,7 +2,7 @@
 import * as F from './faces.js';
 import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js';
 import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js';
-import { Bot } from './ai.js';
+import { Bot, LEVELS } from './ai.js';
 import { View } from './view.js';
 import { sfx, wake, mute, isMuted } from './sound.js';
 import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js';
@@ -52,13 +52,13 @@ class Table {
     this.pointer();
   }
   begin(cfg, log = []) {
-    this.cfg = cfg; this.game = new Game(cfg); this.over = false; this.reported = false; this.lines = []; $('#labels').textContent = ''; for (const w of [this.ui.me, this.ui.foe]) w.children[1].textContent = ''; this.ui.me.children[0].textContent = this.names[this.me]; this.ui.foe.children[0].textContent = this.names[1 - this.me]; this.rec = new Record(cfg, this.names, this.mode); this.bot = this.mode === 'bot' ? new Bot() : null; this.clear(); this.view.me = this.me; this.view.o.names = this.names;
+    this.cfg = cfg; this.game = new Game(cfg); this.over = false; this.reported = false; this.lines = []; $('#labels').textContent = ''; for (const w of [this.ui.me, this.ui.foe]) w.children[1].textContent = ''; this.ui.me.children[0].textContent = this.names[this.me]; this.ui.foe.children[0].textContent = this.names[1 - this.me]; this.rec = new Record(cfg, this.names, this.mode === 'bot' ? `computer, ${this.level}` : this.mode); this.bot = this.mode === 'bot' ? new Bot(LEVELS[this.level]) : null; this.clear(); this.view.me = this.me; this.view.o.names = this.names;
     this.view.reset(cfg.heroes, cfg.heroes.map((h) => BY_ID[h].fac));
     if (log.length) { for (const [, a] of log) this.game.act(a); const ev = this.game.take(); for (const e of ev) { this.log(e); this.rec.see(e); if (e.t === 'first') this.view.order0 = e.p; if (e.t === 'table' && e.s.loc) this.view.setBg(e.s.loc.replace('loc-', '')); } this.view.apply(this.game.snap()); this.view.home(); this.view.hourTo(0.3); this.next(); } else this.view.play(this.game.take());
   }
   act(a) { if (!this.game.act(a)) { sfx('no'); return false; } this.clear(); this.net && this.net.mine(a); this.view.play(this.game.take()); return true; }
   busy(b) { this.moving = b; if (b) { this.clear(); this.status(); } else this.next(); }
-  heard(e) { this.log(e); this.rec.see(e); if (e.t === 'win') this.over = true; }
+  heard(e) { this.log(e); this.rec.see(e); this.bot && this.bot.watch(e, 1 - this.me); if (e.t === 'win') this.over = true; }
   log(e) { const x = say(e, this.names, this.me); if (!x) return; this.lines.push(x); if (this.lines.length > 500) this.lines.shift(); if (this.ui.log && !this.ui.log.hidden) this.drawLog(); }
   drawLog() { const L = this.ui.log; L.replaceChildren(...this.lines.map((x) => (Array.isArray(x) ? el('h3', x[1]) : el('p', x)))); L.scrollTop = 1e6; }
 
@@ -66,7 +66,13 @@ class Table {
   next() {
     if (this.dead || this.moving || !this.game) return; const w = this.game.want; this.clear(); if (!w) { if (!this.reported) { this.reported = true; this.finish(); } return; }
     this.status(); if (w.p === this.me) return this.mine(w);
-    if (this.bot) { clearTimeout(this.bt); this.bt = setTimeout(() => { if (this.dead || this.moving) return; const x = this.game.want; if (x && x.p !== this.me) { const a = this.bot.pick(this.game); this.game.act(a); this.view.play(this.game.take()); } }, w.k === 'main' ? 480 : 260); } else if (this.net) this.net.pull();
+    if (this.bot) { clearTimeout(this.bt); this.bt = setTimeout(() => this.think(), w.k === 'main' ? 380 : 200); } else if (this.net) this.net.pull();
+  }
+  /** The computer's move. It gets the decisions made so far, and never looks at what you hold. */
+  async think() {
+    const g = this.game, n = g.log.length, can = () => !this.dead && !this.moving && this.game === g && g.log.length === n && g.want && g.want.p !== this.me; if (!can()) return;
+    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
+    if (!can()) return; if (!a || !g.act(a)) { a = this.bot.pick(g); if (!g.act(a)) return; } this.view.play(g.take());
   }
   get S() { return this.game.S; }
   get q() { return this.S.p[this.me]; }
@@ -130,10 +136,10 @@ class Table {
     h.append(u.foe, u.me, u.bar, u.talk, u.log, u.side, u.read, u.acts, u.chips, u.ask);
   }
   said(p, t) { const v = this.view, h = v.E.get('h' + p); if (h) v.float(v.pos(h, 40), t, 'big', 2.4); sfx('hover'); }
-  numbers(s) { this.snapS = s; this.ui.acts.style.opacity = s.over || s.phase === 'night' || s.phase === 'setup' || (this.moving && s.cur !== this.me) ? 0 : 1; const line = (q, mine) => `Day ${q.day}${q.sun !== q.day ? ` (counts as ${q.sun})` : ''}, hand ${q.hand.length}, deck ${q.deck}`; for (const [e, p] of [[this.ui.me, this.me], [this.ui.foe, 1 - this.me]]) { e.children[0].textContent = this.names[p]; e.children[1].textContent = s.p[p].day ? line(s.p[p]) : ''; e.classList.toggle('act', s.cur === p && s.phase !== 'night' && s.phase !== 'setup' && !s.over); } }
+  numbers(s) { this.snapS = s; this.ui.acts.style.opacity = s.over || s.phase === 'night' || s.phase === 'setup' || (this.moving && s.cur !== this.me) ? 0 : 1; const line = (q) => `Day ${q.day}${q.sun !== q.day ? ` (counts as ${q.sun})` : ''}, hand ${q.hand.length}, deck ${q.deck}`; for (const [e, p] of [[this.ui.me, this.me], [this.ui.foe, 1 - this.me]]) { e.children[0].textContent = this.names[p]; e.children[1].textContent = s.p[p].day ? line(s.p[p]) : ''; e.classList.toggle('act', s.cur === p && s.phase !== 'night' && s.phase !== 'setup' && !s.over); } }
   status() {
     if (!this.moving) this.ui.acts.style.opacity = 1; const A = this.ui.acts, w = this.game && this.game.want; if (!w || this.over) return A.replaceChildren(); if (this.moving) { for (const b of A.querySelectorAll('button')) b.disabled = true; return; }
-    if (w.p !== this.me) return A.replaceChildren(el('div.pips', w.k === 'main' ? `${this.names[w.p]}’s day` : `${this.names[w.p]} is choosing`)); if (w.k !== 'main') return A.replaceChildren();
+    if (w.p !== this.me) return A.replaceChildren(el('div.pips', w.k === 'main' ? `${this.names[w.p]}’s day${this.bot ? ` (${this.level})` : ''}` : `${this.names[w.p]} is choosing`)); if (w.k !== 'main') return A.replaceChildren();
     const q = this.q, S = this.S, n = q.inv + q.extra, L = [el('div.pips', n > 1 ? `${n} choices left` : n ? 'One choice left' : 'Choice made')]; const H = BY_ID[q.hero], pw = btn(H.power[0], 'Hero power', () => this.power()); pw.disabled = !powerTargets(S, this.me).length; const r = btn('Rest', S.loc === 'loc-inn' ? 'Draw 2 cards' : 'Draw a card', () => this.act('r')); r.disabled = q.inv <= 0; let sure = false; const e = btn('End day', '', () => { if (q.inv > 0 && !sure) { sure = true; e.replaceChildren('End day', el('small', 'Skip your choice?')); return; } this.act('e'); }, 'go'); L.push(pw, r); if (S.p[1 - this.me].mist) L.push(btn('Call the Mist', 'Bluff or not?', () => this.askCall())); else e.classList.add('wide'); L.push(e); A.replaceChildren(...L);
   }
   ask(text, ...b) { const a = this.ui.ask; if (!a) return; a.hidden = !text; a.replaceChildren(...(text ? [el('span', text), ...b.filter(Boolean)] : [])); this.ui.acts.hidden = !!text; }
@@ -148,7 +154,7 @@ class Table {
     const shut = dialog(el('div.dlg', el('h2', 'Menu'), el('div', el('label.l', 'Animation speed'), seg(speeds, mem.get('speed', 1.15), (v) => { mem.set('speed', v); this.view.speed = v; })), el('div', el('label.l', 'Picture quality'), seg(quals, mem.get('quality', 0), (v) => { mem.set('quality', v); this.view.auto = v; this.view.st.q = v || 1; })), el('div.row', this.over ? null : btn('Give up', '', () => { shut(); this.concede(this.me); this.net && this.net.quit(); }), btn('Leave the table', '', () => { shut(); this.leave(); }))));
   }
   concede(p) { if (this.over || !this.game) return; this.over = true; const s = this.game.snap(); s.over = true; s.win = 1 - p; s.phase = 'over'; this.game.pend = null; this.view.q.length = 0; this.view.play([{ t: 'win', p: 1 - p, s }]); }
-  leave() { this.dead = true; clearTimeout(this.bt); this.view.destroy(); this.net && this.net.close(); T = null; body.classList.remove('playing'); $('#hud').hidden = true; $('#hud').replaceChildren(); const c = $('#table'), n = c.cloneNode(); c.replaceWith(n); ses.set('table', null); home(); }
+  leave() { this.dead = true; this.wk && this.wk.terminate(); clearTimeout(this.bt); this.view.destroy(); this.net && this.net.close(); T = null; body.classList.remove('playing'); $('#hud').hidden = true; $('#hud').replaceChildren(); const c = $('#table'), n = c.cloneNode(); c.replaceWith(n); ses.set('table', null); home(); }
 
   /* -------------------- the pointer */
   frame() {
@@ -256,11 +262,18 @@ const opts = () => ({ mist: pick.full, loc: pick.full, lvl: pick.full });
 function home(msg) {
   stopWatch(); const s = $('#screen'), code = el('input.code', { type: 'text', maxlength: 5, placeholder: 'CODE', 'aria-label': 'Table code', autocomplete: 'off', on: { keydown: (e) => e.key === 'Enter' && join(code.value) } }), name = el('input', { type: 'text', maxlength: 20, value: pick.name, placeholder: 'Your name', id: 'nm', autocomplete: 'nickname', on: { input: () => { pick.name = name.value; mem.set('name', pick.name); } } });
   const H = el('div.heroes', ...HEROES.map((h) => el('button.hero', { type: 'button', 'aria-label': h.name, 'aria-pressed': String(h.id === pick.hero), on: { click: (e) => { wake(); sfx('card'); pick.hero = h.id; mem.set('hero', h.id); for (const b of H.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } } }, cardEl(h.id, 640)))), seg = el('div.seg', ...[['Full game', true], ['First game', false]].map(([n, v]) => el('button', { type: 'button', 'aria-pressed': String(v === pick.full), on: { click: (e) => { pick.full = v; mem.set('full', v); for (const b of seg.children) b.setAttribute('aria-pressed', String(b === e.target)); tell(); } } }, n))), hint = el('p', { style: 'color:var(--dim);font-size:16.5px' }), tell = () => { hint.textContent = pick.full ? 'With Traps, the Mist, Level Up and a Location.' : 'No Traps, Mist, Level Up or Location.'; }, open = el('div.stack'); tell();
-  s.replaceChildren(el('div.home', el('div', el('p.ver', `Open Quest, rules and cards ${VERSION}`), inClaude() ? el('div.share', document.createElement('claude-people'), document.createElement('claude-share')) : null, el('h1', 'Sunstone Duel'), el('p.sub', msg || 'A duel for two around the marsh of Hollowmere. Choose your hero, open a table and send your friend the code.'), el('div.stack', name, el('div', seg, hint), btn('Open a table', 'You get a code for your friend', () => host(), 'go'), el('div.row', code, btn('Join', '', () => join(code.value), 'fix')), open, el('div.row', btn('Practice', 'Against the computer', practice), btn('Rules', '', rules), btn('Past games', '', past)))), H));
+  s.replaceChildren(el('div.home', el('div', el('p.ver', `Open Quest, rules and cards ${VERSION}`), inClaude() ? el('div.share', document.createElement('claude-people'), document.createElement('claude-share')) : null, el('h1', 'Sunstone Duel'), el('p.sub', msg || 'A duel for two around the marsh of Hollowmere. Choose your hero, open a table and send your friend the code.'), el('div.stack', name, el('div', seg, hint), btn('Open a table', 'You get a code for your friend', () => host(), 'go'), el('div.row', code, btn('Join', '', () => join(code.value), 'fix')), open, btn('Play the computer', 'Easy, medium or hard', () => practice()), el('div.row', btn('Rules', '', rules), btn('Past games', '', past)))), H));
   watchTables((L) => { open.replaceChildren(...L.slice(0, 4).map((t) => btn(`Join ${t.name}`, `Table ${t.code}`, () => join(t.code)))); }).then((f) => { stopWatch = f; });
 }
 const me = () => (pick.name.trim() || 'Player').slice(0, 20);
-function practice() { stopWatch(); const mine = BY_ID[pick.hero], L = HEROES.filter((h) => h.fac !== mine.fac), foe = L[Math.floor(Math.random() * L.length)]; new Table({ mode: 'bot', me: 0, names: [me(), foe.name === me() ? 'Rival' : foe.name] }).begin({ seed: newSeed(), heroes: [mine.id, foe.id], opts: opts() }); }
+/** Choose how strong the computer is, and whom it plays. */
+function practice(level, rival) {
+  const mine = BY_ID[pick.hero], L = HEROES.filter((h) => h.fac !== mine.fac);
+  if (LEVELS[level]) { stopWatch(); const foe = BY_ID[rival] || L[Math.floor(Math.random() * L.length)]; return void new Table({ mode: 'bot', me: 0, level, names: [me(), foe.name === me() ? 'Rival' : foe.name] }).begin({ seed: newSeed(), heroes: [mine.id, foe.id], opts: opts() }); }
+  let lv = mem.get('level', 'easy'), foe = null; const ABOUT = { easy: 'Plays one move at a time and makes mistakes. Good for learning.', medium: 'Plans its whole turn, and bluffs.', hard: 'Thinks through many possible days ahead. It never sees your hand or your Mist.' }, hint = el('p', { style: 'color:var(--dim)' }), tell = () => { hint.textContent = ABOUT[lv]; };
+  const seg = (list, on, fn) => { const x = el('div.seg', ...list.map(([n, v]) => el('button', { type: 'button', 'aria-pressed': String(v === on), on: { click: (e) => { sfx('click'); for (const b of x.children) b.setAttribute('aria-pressed', String(b === e.target)); fn(v); } } }, n))); return x; }; tell();
+  const shut = dialog(el('div.dlg', { style: 'width:min(520px,94vw)' }, el('h2', 'Play the computer'), el('div', el('label.l', 'How strong?'), seg([['Easy', 'easy'], ['Medium', 'medium'], ['Hard', 'hard']], lv, (v) => { lv = v; mem.set('level', v); tell(); }), hint), el('div', el('label.l', `Who plays against ${mine.name}?`), seg([['Surprise me', null], ...L.map((h) => [h.name, h.id])], null, (v) => { foe = v; })), btn('Start', pick.full ? 'Full game' : 'First game rules', () => { shut(); practice(lv, foe); }, 'go')));
+}
 const state = (seat, c) => ({ v: PROTO, c, id: newId(), seat, n: me(), h: pick.hero, sd: newSeed(), o: opts(), w: null, r: 0, g: 0, l: '', x: 0 });
 function host() { stopWatch(); lobby(new Net(state(0, newCode()))); }
 function join(c) { c = c.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length !== 5) return toast('A table code has 5 letters or digits'); stopWatch(); lobby(new Net(state(1, c))); }
