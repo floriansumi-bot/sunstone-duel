@@ -12,10 +12,29 @@ export function wake() {
     const ir = ac.createBuffer(2, ac.sampleRate * 2.2, ac.sampleRate); for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / x.length, 3.2); }
     const cv = ac.createConvolver(); cv.buffer = ir; wet = ac.createGain(); wet.gain.value = 0.3; wet.connect(cv).connect(out);
     // a quiet bed of wind that grows at night
-    const n = ac.createBufferSource(); n.buffer = noise; n.loop = true; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 320; f.Q.value = 0.6; bed = ac.createGain(); bed.gain.value = 0.012; n.connect(f).connect(bed).connect(out); n.start(); const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 0.09; lg.gain.value = 160; l.connect(lg).connect(f.frequency); l.start();
+    const n = ac.createBufferSource(); n.buffer = noise; n.loop = true; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 320; f.Q.value = 0.6; bed = ac.createGain(); bed.gain.value = 0.012; n.connect(f).connect(bed).connect(out); n.start(); const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 0.09; lg.gain.value = 160; l.connect(lg).connect(f.frequency); l.start(); place(now);
   } catch { ac = null; }
 }
-export const wind = (v) => { if (bed) bed.gain.setTargetAtTime(0.012 + v * 0.06, ac.currentTime, 1.2); };
+/* The sound of a place: a steady bed (fire, water, a mill, something deep) and small sounds now and then. */
+let beds = null, now = {}, nextT = 0;
+function loop(type, f, q, lfo, depth) { const n = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = noise; n.loop = true; n.playbackRate.value = 0.7 + Math.random() * 0.4; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; n.connect(b).connect(g).connect(out); n.start(); if (lfo) { const l = ac.createOscillator(), k = ac.createGain(); l.frequency.value = lfo; k.gain.value = depth; l.connect(k).connect(b.frequency); l.start(); } return g; }
+export function place(b) {
+  now = b || {}; if (!ac) return; try {
+    if (!beds) { beds = { fire: loop('lowpass', 210, 0.6, 0.7, 60), water: loop('bandpass', 700, 0.5, 0.17, 260), mill: loop('lowpass', 420, 0.8, 0.45, 170), deep: loop('lowpass', 85, 2.4, 0.06, 25), murmur: loop('bandpass', 360, 1.6, 0.23, 120) }; setInterval(tick, 400); }
+    const V = { fire: 0.1, water: 0.03, mill: 0.075, deep: 0.22, murmur: 0.018 }; for (const k in beds) beds[k].gain.setTargetAtTime((now[k] || 0) * V[k], ac.currentTime, 1.3);
+  } catch { /* no sound */ }
+}
+function tick() {
+  if (!ac || muted || ac.state !== 'running' || document.hidden) return; const r = Math.random; if (now.fire) for (let i = 0; i < 3; i++) if (r() < 0.55) hiss(1800 + r() * 2600, { t: r() * 0.4, a: 0.001, d: 0.012 + r() * 0.03, v: 0.03 + r() * 0.07 * now.fire, rev: 0.2 });
+  if (now.water && r() < 0.16) tone(420 + r() * 500, { a: 0.01, d: 0.07, v: 0.012, to: 900 + r() * 500, rev: 0.7 });
+  if (ac.currentTime < nextT) return; nextT = ac.currentTime + 4 + r() * 7;
+  if (now.birds) { const f = 2300 + r() * 1300; for (let i = 0; i < 2 + r() * 3; i++) tone(f * (0.9 + r() * 0.25), { t: i * 0.13, a: 0.01, d: 0.07, v: 0.012, to: f * (0.8 + r() * 0.6), rev: 1 }); }
+  if (now.frogs) { if (r() < 0.6) for (let i = 0; i < 3; i++) tone(150 + r() * 14, { t: i * 0.22, a: 0.02, d: 0.09, v: 0.022, type: 'sawtooth', to: 118, rev: 1 }); else { tone(392, { a: 0.08, d: 0.3, v: 0.022, to: 372, rev: 1 }); tone(388, { t: 0.55, a: 0.08, d: 0.7, v: 0.022, to: 350, rev: 1 }); } }
+  if (now.mill) { hiss(180, { a: 0.2, d: 0.7, v: 0.05, q: 5, to: 240 }); tone(74, { t: 0.5, a: 0.02, d: 0.25, v: 0.07, to: 58, type: 'triangle' }); }
+  if (now.deep && r() < 0.5) for (let i = 0; i < 3; i++) tone(62, { t: i * 0.75, a: 0.004, d: 0.35, v: 0.17, to: 38, rev: 1 });
+  if (now.dogs && r() < 0.6) { tone(210, { a: 0.03, d: 0.12, v: 0.018, type: 'sawtooth', to: 130, rev: 1 }); tone(230, { t: 0.24, a: 0.03, d: 0.14, v: 0.018, type: 'sawtooth', to: 125, rev: 1 }); }
+}
+export const wind = (v) => { if (bed) bed.gain.setTargetAtTime(0.012 + v * 0.06 + (now.wind || 0) * 0.022, ac.currentTime, 1.2); };
 function env(g, t, a, d, v) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(v, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
 function tone(f, { t = 0, a = 0.005, d = 0.3, v = 0.2, type = 'sine', to = 0, rev = 0.5 } = {}) { const T = ac.currentTime + t, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, T); if (to) o.frequency.exponentialRampToValueAtTime(to, T + a + d); env(g, T, a, d, v); o.connect(g); g.connect(out); if (rev) { const r = ac.createGain(); r.gain.value = rev; g.connect(r).connect(wet); } o.start(T); o.stop(T + a + d + 0.05); }
 function hiss(f, { t = 0, a = 0.005, d = 0.25, v = 0.2, q = 1, to = 0, type = 'bandpass', rev = 0.4 } = {}) { const T = ac.currentTime + t, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, T); if (to) b.frequency.exponentialRampToValueAtTime(to, T + a + d); env(g, T, a, d, v); s.connect(b).connect(g); g.connect(out); if (rev) { const r = ac.createGain(); r.gain.value = rev; g.connect(r).connect(wet); } s.start(T, Math.random()); s.stop(T + a + d + 0.05); }

@@ -1,9 +1,10 @@
 /* Turns what happens in the rules into what you see: every event of the engine has its own animation here. */
-import * as F from './faces.js?v=b40636c6';
-import { BY_ID } from './cards.js?v=b40636c6';
-import { Stage, lerp, clamp, DEG } from './gl.js?v=b40636c6';
-import { sfx, wind } from './sound.js?v=b40636c6';
-import { t as T, kw } from './lang.js?v=b40636c6';
+import * as F from './faces.js?v=07e44cae';
+import { BY_ID } from './cards.js?v=07e44cae';
+import { PLACES } from './places.js?v=07e44cae';
+import { Stage, lerp, clamp, DEG } from './gl.js?v=07e44cae';
+import { sfx, wind, place } from './sound.js?v=07e44cae';
+import { t as T, kw } from './lang.js?v=07e44cae';
 
 const Z = 208, A = 100, SL = F.MAT.slot, PI = Math.PI;
 const E = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, hop: (t) => Math.sin(t * PI) };
@@ -12,13 +13,12 @@ const TY = { Fire: [1, 0.45, 0.1], Radiant: [1, 0.86, 0.42], Curse: [0.62, 0.32,
 const R = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a)), RS = (a) => (Math.random() - 0.5) * 2 * a;
 /* where the camera goes: box of the table to show, height angle, turn, free margins, lens angle, lens shift */
 const T4 = [-325, 325, -262, 262], CAMS = {
-  play: [T4, 47, 0, [0.02, 0.2, 0.01]], wait: [T4, 44, 0.03, [0.03, 0.19, 0.01]], night: [T4, 15, 0.05, [0.5, 0.02, 0.02], 44, 0.52], dawn: [T4, 16, -0.05, [0.48, 0.02, 0.02], 44, 0.5], roll: [[-150, 150, -78, 78], 40, 0.05, [0.46, 0.03, 0.03], 34],
+  play: [T4, 46, 0, [0.025, 0.2, 0.035]], wait: [T4, 30, 0.035, [0.27, 0.17, 0.02], 50, 0.1], place: [T4, 13, -0.1, [0.55, 0.02, 0.06], 46, 0.46], night: [T4, 15, 0.05, [0.5, 0.02, 0.02], 44, 0.52], dawn: [T4, 16, -0.05, [0.48, 0.02, 0.02], 44, 0.5], roll: [[-150, 150, -78, 78], 40, 0.05, [0.46, 0.03, 0.03], 34],
   foe: [[-215, 215, -262, 48], 80, 0, [0.03, 0.1, 0.02]], own: [[-215, 215, 52, 262], 80, 0, [0.04, 0.12, 0.02]], both: [[-250, 250, -262, 262], 82, 0, [0.02, 0.05, 0.02]], end: [T4, 22, 0.12, [0.4, 0.02, 0.02], 40, 0.4],
 };
 /* The page asks to turn a phone held upright (see #turn in style.css): the game waits meanwhile. */
 const UPRIGHT = typeof matchMedia === 'function' ? matchMedia('(orientation:portrait) and (max-width:700px)') : { matches: false };
 const KEEP = new Set('hit strike watch hunt trap heal die buff redirect cond kw swing slain monster d20 mstrike quiet back discard aim win arrive power'.split(' '));
-const KIND = { hall: 1, kennel: 1, watch: 2 };
 /* what an ally fights with */
 const ARM = { roland: 'axe', bruna: 'axe', brute: 'axe', 'mire-ogre': 'club', 'goblin-warrior': 'axe', torchbearer: 'club', sedge: 'club' };
 /* how each spell looks */
@@ -41,9 +41,10 @@ export class View {
     this.piles = {}; this.coins = {};
     this.quality(o.quality ?? 0); const [wd, rl] = F.wood(); this.st.wood = this.st.tex(wd); this.st.relief = this.st.tex(rl);
     let last = 0; const loop = (ts) => { if (this.dead) return; const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts; if (!this.manual) this.frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    if (typeof matchMedia === 'function' && matchMedia('(hover:hover) and (pointer:fine)').matches) addEventListener('pointermove', this.peek = (e) => { this.eyeAt = [(e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1]; }); // lean to look: the lights slide over the wax
     document.addEventListener('visibilitychange', this.vis = () => { if (!document.hidden && this.q.length > 12) this.fast = true; });
   }
-  destroy() { this.dead = true; document.removeEventListener('visibilitychange', this.vis); const x = this.st.gl.getExtension('WEBGL_lose_context'); x && x.loseContext(); this.lab.textContent = ''; }
+  destroy() { this.dead = true; if (this.peek) removeEventListener('pointermove', this.peek); place({}); document.removeEventListener('visibilitychange', this.vis); const x = this.st.gl.getExtension('WEBGL_lose_context'); x && x.loseContext(); this.lab.textContent = ''; }
 
   /* -------------------------------------------------- a new game */
   reset(heroes, facs) {
@@ -59,17 +60,18 @@ export class View {
   }
   sd(p) { return p === this.me ? 1 : -1; }
   async setBg(n) {
-    if (this.bgN === n) return; this.bgN = n; const st = this.st;
-    const im = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `./art/bg-${n}.webp`; }); if (!im || this.bgN !== n) return;
-    st.kind = KIND[n] || 0; const t = st.tex(im, 1), a = im.width / im.height; if (!st.bg[0]) { st.bg = [t, t]; st.bgA = [a, a]; return; }
-    st.bg[1] = t; st.bgA[1] = a; st.bgMix = 0; await this.tween(1.6, (x) => { st.bgMix = x; }, E.io); st.bg[0] = t; st.bgA[0] = a; st.bgMix = 0;
+    if (this.bgN === n) return; this.bgN = n; const st = this.st, P = PLACES[n] || PLACES.square;
+    const im = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `./art/${P.art}.webp`; }); if (!im || this.bgN !== n) return;
+    const t = st.tex(im, 1), v = st.envOf(im), a = im.width / im.height; place(P.bed); if (!st.bg[0]) { st.bg = [t, t]; st.bgA = [a, a]; st.env = [v, v]; st.pl = [P, P]; return; }
+    const old = [st.bg[0], st.env[0]]; st.bg[1] = t; st.bgA[1] = a; st.env[1] = v; st.pl = [st.pl[0], P]; st.bgMix = 0; await this.tween(2, (x) => { st.bgMix = x; }, E.io); st.bg[0] = t; st.bgA[0] = a; st.env[0] = v; st.pl = [P, P]; st.bgMix = 0; if (old[0] !== t) old.forEach((x) => st.drop(x));
   }
 
   /* -------------------------------------------------- time */
   tween(dur, f, ease = E.out) { return new Promise((ok) => { this.tw.push({ t: 0, dur: Math.max(dur, 0.001), f, ease, ok }); }); }
   wait(s) { return this.tween(s, () => {}); }
   frame(rdt) {
-    const sp = this.speed * (this.fast ? 4 : 1), dt = rdt * sp, st = this.st; this.clock += dt;
+    const sp = this.speed * (this.fast ? 4 : 1), st = this.st; let dt = rdt * sp; if (this.hold > 0) { this.hold -= rdt; dt *= 0.05; } this.clock += dt; /* a heavy blow stops time for a blink */
+    for (const i of [0, 1]) st.par[i] += ((this.eyeAt ? this.eyeAt[i] : 0) - st.par[i]) * (1 - Math.exp(-rdt * 3));
     if (!this.manual) this.perf(rdt); this.reshape();
     const list = this.tw; this.tw = []; for (const w of list) { w.t += dt; const x = clamp(w.t / w.dur); w.f(w.ease(x), x); if (x >= 1) w.ok(); else this.tw.push(w); }
     st.step(Math.min(dt, 0.1));
@@ -84,8 +86,11 @@ export class View {
       if (e.busy) e.scr = null;
       const hl = this.hl.get(e.ref); k.halo += ((hl ? hl.a ?? 1 : 0) - k.halo) * ch; if (hl) k.haloC = hl.c;
       k.grey += ((e.busy ? 0 : e.grey || 0) - k.grey) * ch; k.hid += ((e.hid || 0) - k.hid) * ch * 0.3; k.pro += ((e.pro || 0) - k.pro) * ch;
+      if (e.trail) { const T = (e.hist ||= []); T.unshift({ ...k }); T.length = Math.min(T.length, 7); [[2, 0.34], [4, 0.2], [6, 0.1]].forEach(([i, a]) => { if (T[i]) cards.push({ ...T[i], alpha: a, halo: 0, tr: 1, noshadow: 1, glow: e.trail, tint: [1.1, 1, 0.9] }); }); } else if (e.hist) e.hist = null;
+      if (e.hp0 !== undefined) { const h = 0.5 + 0.5 * Math.sin(this.clock * (e.hp0 < 4 ? 6 : 3.6)); k.glow = e.hp0 > 0 && e.hp0 <= 8 ? [0.95 * h, 0.12 * h, 0.04 * h] : [0, 0, 0]; }
       cards.push(k);
     }
+    if (!this.running && this.s && (this.gl0 = (this.gl0 || 0) + rdt) > 3.2) { this.gl0 = 0; const L = [...this.E.values()].filter((e) => e.home && e.home.hand === undefined && !e.busy && !e.insp && e.id && !e.grey); if (L.length) this.sheen(L[(Math.random() * L.length) | 0], 1.1); } // now and then the light finds a card
     for (const p of Object.values(this.piles)) { const hl = this.hl.get(p.ref); p.cards.forEach((k) => { k.halo = 0; }); if (hl && p.cards.length) { const k = p.cards[p.cards.length - 1]; k.halo = 1; k.haloC = hl.c; } cards.push(...p.cards); }
     for (const c of Object.values(this.coins)) { if (c.tx !== undefined) { c.x += (c.tx - c.x) * ch * 0.5; c.z += (c.tz - c.z) * ch * 0.5; } }
     if (this.mats) for (const m of this.mats) m.act += (((this.s && this.s.cur === m.p && this.s.phase !== 'night' && this.s.phase !== 'setup') ? 1 : 0) - m.act) * ch * 0.4;
@@ -94,7 +99,7 @@ export class View {
     this.o.onframe && this.o.onframe();
   }
   /** v: 0 chooses by itself, 1 always the best, less than 1 always light. */
-  quality(v) { this.auto = v; this.lvl = v === 1 ? this.best() : v ? 3 : 0; this.slow = 0; this.ban = null; this.tryAt = 0; this.setLevel(this.lvl); }
+  quality(v) { this.auto = v; this.lvl = v === 1 ? this.best() : v ? 3 : F.PHONE ? 1 : 0; this.slow = 0; this.ban = null; this.tryAt = 0; this.setLevel(this.lvl); }
   /** Level -1 draws more dots than the screen has, for screens with large ones. */
   best() { return !F.PHONE && (window.devicePixelRatio || 1) < 1.45 ? -1 : 0; }
   dots(l) { return l < 0 ? 1.5 / (window.devicePixelRatio || 1) : [1, 1, 0.85, 0.72, 0.6, 0.5][l]; }
@@ -171,7 +176,7 @@ export class View {
     this.s = s; const seen = new Set(), put = (u, ref, home, id, board, st, from) => { const e = this.ent(u, ref); seen.add(u); e.ref = ref || 'u' + u; e.limbo = 0; if (id !== undefined) this.skin(e, id, board, st); e.home = home; if (e.fresh) { e.fresh = 0; Object.assign(e.k, from || this.pose(e)); } return e; };
     s.p.forEach((q, p) => {
       const mine = p === this.me, sd = this.sd(p);
-      put('h' + p, 'h' + p, this.spot(p, 'hero'), q.hero, true, { hp: Math.max(0, q.hp) });
+      put('h' + p, 'h' + p, this.spot(p, 'hero'), q.hero, true, { hp: Math.max(0, q.hp) }).hp0 = q.hp;
       const n = q.b.length; q.b.forEach((a, i) => { const e = put(a.u, 0, { x: (i - (n - 1) / 2) * 78, y: 1, z: A * sd, s: 1.14, pitch: 0, spin: a.exh ? -0.36 : a.prone ? 0.3 : 0, flip: 0, tilt: 0, layer: 1 }, a.id, true, { ...a, hp: Math.max(0, a.hp), kw: a.prone ? [...a.kw, 'prone'] : a.kw }); e.hid = a.kw.includes('hidden') ? 1 : 0; e.pro = a.prone ? 1 : 0; e.grey = a.prone ? 0.55 : a.exh ? 0.42 : 0; });
       q.hand.forEach((c, i) => { const e = put(c.u, 0, { hand: i, n: q.hand.length, p }, mine ? c.id : null, false, null, { ...this.spot(p, 'deck', { flip: PI, y: 14 }) }); e.hid = e.pro = e.grey = 0; });
       for (const k of ['weapon', 'relic']) if (q[k]) { const e = put(q[k].u, 0, this.spot(p, k), q[k].id, true, k === 'weapon' ? q[k] : null); e.grey = k === 'weapon' && q.wused && s.cur === p ? 0.4 : 0; }
@@ -259,8 +264,8 @@ export class View {
   }
   async on_first(e) { this.order0 = e.p; this.banner(e.p === this.me ? T('You go first') : T('{name} goes first', { name: this.nm(e.p) }), '', '', 1.3); await this.wait(0.9); }
   async on_table(e, ap) {
-    const L = e.s.loc && BY_ID[e.s.loc]; ap(); if (!L) return; const c = this.E.get('loc'); c.k.back = this.wildT; Object.assign(c.k, this.show(0.2, 0.5, -0.3), { flip: PI }); this.setBg(e.s.loc.replace('loc-', ''));
-    this.skin(c, L.id, false); sfx('flip'); await this.fly(c, { dur: 0.7, to: () => this.show(0.6), held: 1, layer: 60, stay: 1 }); this.sheen(c); this.banner(L.name, T('This Location counts for both players'), 'low', 2); await this.wait(1.5); this.apply(e.s); await this.fly(c, { dur: 0.5, held: 0, arc: 20 }); this.slam(c, 0.5, COL.N);
+    const L = e.s.loc && BY_ID[e.s.loc]; ap(); if (!L) return; const c = this.E.get('loc'); c.k.back = this.wildT; Object.assign(c.k, this.show(0.2, 0.5, -0.3), { flip: PI }); c.busy = 1; this.setBg(e.s.loc.replace('loc-', '')); this.look('place', 1.1); this.camOn = 1; this.banner(L.name, '', '', 2.2); sfx('mist'); await this.wait(2.3); this.look([T4, 24, 0.06, [0.36, 0.05, 0.03], 40, 0.3], 1.4);
+    this.skin(c, L.id, false); sfx('flip'); await this.fly(c, { dur: 0.7, to: () => this.show(0.6), held: 1, layer: 60, stay: 1 }); this.sheen(c); this.banner(L.name, T('This Location counts for both players'), 'low', 2); await this.wait(1.5); this.home(1.2); this.apply(e.s); await this.fly(c, { dur: 0.5, held: 0, arc: 20 }); this.slam(c, 0.5, COL.N);
   }
   async on_draw(e, ap) { sfx('card'); ap(); const c = this.E.get(e.u); if (!c) return; Object.assign(c.k, this.spot(e.p, 'deck', { y: 16, flip: PI })); this.fly(c, { dur: 0.5, arc: 70, held: 0, layer: 4 }); await this.wait(this.next('draw') ? 0.13 : 0.3); }
   async on_mull(e, ap) { for (const u of e.us) { const c = this.E.get(u); if (c) { c.limbo = 1; this.fly(c, { dur: 0.4, to: this.spot(e.p, 'deck', { y: 6, flip: PI }), held: 0, arc: 30 }).then(() => this.kill(u)); sfx('card'); await this.wait(0.08); } } await this.wait(0.35); for (const u of e.us) { const c = this.E.get(u); if (c) c.limbo = 0; } ap(); }
@@ -323,7 +328,7 @@ export class View {
     const had = this.E.get(e.u), d = BY_ID[e.id], col = COL[d.fac]; ap(); const c = this.E.get(e.u), k = c.k, b = this.pose(c), big = d.cost >= 7 ? 1.8 : d.cost >= 4 ? 1.2 : 0.8;
     if (!had || e.from === 'token') { Object.assign(k, b, { s: 0.02, y: 1 }); c.busy = 1; this.fx(8, [b.x, 10, b.z], 120, { dur: 0.7, c: [0.5, 0.42, 0.34], orient: 'cam' }); sfx('lift'); await this.tween(0.34, (v) => { k.x = this.pose(c).x; k.z = b.z; k.s = 1.14 * v; k.y = 1 + 30 * Math.sin(v * PI) * 0.6; k.spin = (1 - v) * 2; }, E.back); c.busy = 0; this.slam(c, 0.3, col); await this.wait(this.next('arrive') ? 0.02 : 0.15); return; }
     this.fx(2, [b.x, 2.2, b.z], 190 + big * 50, { dur: 1.35, orient: 'flat', c: col, c2: [1, 0.95, 0.7], over: -1 }); sfx('sigil'); this.skin(c, e.id, false);
-    await this.fly(c, { dur: 0.36, held: 0, ease: E.in, tilt: 0.12 }); this.apply(e.s); this.slam(c, big, col); this.rise([b.x, 2, b.z], 16 + big * 14, col); if (d.cost >= 7) { this.fx(6, [b.x, 120, b.z], [190, 280], { dur: 1, orient: 'up', c: col, c2: [1, 0.6, 0.3], over: 1 }); this.st.ripple([b.x, 2, b.z], 1); this.fx(0, [b.x, 3, b.z], 480, { dur: 0.8, orient: 'flat', c: col, over: -1 }); }
+    c.trail = col.map((x) => x * 0.6); await this.fly(c, { dur: 0.36, held: 0, ease: E.in, tilt: 0.12 }); c.trail = null; this.apply(e.s); this.slam(c, big, col); this.st.kick = Math.max(this.st.kick, 0.3 * big); if (big > 1) { if (!this.fast) this.hold = 0.05; this.st.ab = 0.35 * big; this.fx(18, [b.x, 1.4, b.z], 190 + big * 90, { dur: 3, orient: 'flat', c: col, c2: [0.14, 0.06, 0.02], over: -1 }); } if (d.fac === 'R') { this.st.emit(10 * big, () => ({ p: [b.x + RS(36), 6, b.z + RS(46)], v: [RS(16), R(14, 50), RS(16)], size: R(18, 40), grow: 24, c: [0.13, 0.1, 0.1], a: 0.4, life: R(0.8, 1.7), k: 1 })); } else if (d.fac === 'H') this.fx(13, [b.x, 40, b.z], 300 + big * 90, { dur: 1.1, c: [1, 0.8, 0.45], over: 1, a: 0.8 }); this.rise([b.x, 2, b.z], 16 + big * 14, col); if (d.cost >= 7) { this.fx(6, [b.x, 120, b.z], [190, 280], { dur: 1, orient: 'up', c: col, c2: [1, 0.6, 0.3], over: 1 }); this.st.ripple([b.x, 2, b.z], 1); this.fx(0, [b.x, 3, b.z], 480, { dur: 0.8, orient: 'flat', c: col, over: -1 }); }
     if (e.from === 'mist') this.fx(8, [b.x, 8, b.z], 220, { dur: 1.2, c: [0.7, 0.8, 0.9], orient: 'flat' }); await this.wait(0.3);
   }
   async on_equip(e, ap) { let c = this.E.get(e.u); if (c) { c.limbo = 1; } ap(); c = this.E.get(e.u); this.skin(c, e.id, false); await this.fly(c, { dur: 0.38, held: 0, ease: E.in }); this.apply(e.s); const p = this.pos(c); this.slam(c, 0.7, COL[BY_ID[e.id].fac]); sfx(BY_ID[e.id].kind === 'weapon' ? 'steel' : 'sigil'); this.sheen(c, 0.8); this.burst(p, 26, { c: [1, 0.8, 0.4], up: 120, g: 300, size: 3.5 }); if (e.id === 'sunstone' || e.id === 'aurel') { this.fx(13, [p[0], 40, p[2]], 420, { dur: 1.6, c: [1, 0.75, 0.3], over: 1 }); sfx('holy'); this.gem(p); await this.wait(0.7); } await this.wait(0.35); }
@@ -393,7 +398,7 @@ export class View {
   async gem(p, d = 1.4, k = 1) { const m = this.solid({ m: 'gem', p: [p[0], 10, p[2]], s: 0.1, glow: [0.9, 0.5, 0.1] }); await this.tween(d, (_, t) => { const u = Math.sin(Math.min(1, t * 1.2) * PI * 0.5); m.p[1] = 14 + 60 * u; m.r[1] = t * 7; m.s = 1.25 * k * u; m.a = t > 0.8 ? (1 - t) * 5 : 1; if (Math.random() < 0.7) this.st.emit(2, () => ({ p: m.p.map((x) => x + RS(14)), v: [RS(40), R(0, 60), RS(40)], size: R(2, 6), c: [1, 0.75, 0.3], life: R(0.3, 0.8), top: true })); }, E.lin); this.unsolid(m); }
 
   /* ================================================== fighting */
-  impact(p, k = 1, c = TY['']) { const st = this.st; sfx('hit', Math.min(1.4, k)); st.shake = Math.max(st.shake, 6 * k); this.fx(12, p, 120 + 60 * k, { dur: 0.4, c, over: 1 }); this.fx(0, [p[0], 4, p[2]], 130 + 70 * k, { dur: 0.45, orient: 'flat', c, over: 0 }); this.burst(p, 16 + 16 * k, { c, sp: 150 * k, up: 90, size: 4.5 }); st.chunks(p, 4 + 7 * k, { v: 90 + 60 * k, s: 3.2 + 1.6 * k, up: 130 + 60 * k }); if (k > 1.25) st.ripple(p, Math.min(1.2, k * 0.6)); }
+  impact(p, k = 1, c = TY['']) { const st = this.st; sfx('hit', Math.min(1.4, k)); st.shake = Math.max(st.shake, 6 * k); st.kick = Math.max(st.kick, 0.45 * k); st.ab = Math.max(st.ab, k > 0.8 ? 0.7 * k : 0); if (!this.fast) this.hold = Math.max(this.hold || 0, k > 0.7 ? 0.035 + 0.04 * Math.min(k, 1.6) : 0); if (k > 1.05) this.fx(18, [p[0], 1.4, p[2]], 170 + 60 * k, { dur: 2.2, orient: 'flat', c: c.map((x) => x * 1.1), c2: [0.12, 0.05, 0.02], over: -1 }); this.fx(12, p, 120 + 60 * k, { dur: 0.4, c, over: 1 }); this.fx(0, [p[0], 4, p[2]], 130 + 70 * k, { dur: 0.45, orient: 'flat', c, over: 0 }); this.burst(p, 16 + 16 * k, { c, sp: 150 * k, up: 90, size: 4.5 }); st.chunks(p, 4 + 7 * k, { v: 90 + 60 * k, s: 3.2 + 1.6 * k, up: 130 + 60 * k }); if (k > 1.25) st.ripple(p, Math.min(1.2, k * 0.6)); }
   /** The card stands up and faces its enemy. */
   async on_attack(e) {
     const c = this.E.get(e.u), t = this.of(e.r); if (!c || !t) return; const k = c.k, d = BY_ID[e.id], fly = (d.kw || '').includes('flying'), dz = Math.sign(t.k.z - k.z) || 1; ++c.tok; c.busy = 1; c.pin = null; k.layer = 3; const x = k.x, z = k.z, sp = k.spin; sfx(fly ? 'wings' : 'lift'); this.focus(this.pos(c), this.pos(t), { el: 36, t: 0.45 }); this.fx(15, this.pos(t, 4), 140, { dur: 0.7, orient: 'flat', c: [1, 0.25, 0.12], over: 1 }); this.st.solids.length = 0;
@@ -403,6 +408,7 @@ export class View {
     const c = this.E.get(e.u), t = this.of(e.r); if (!c || !t) return; const k = c.k, d = BY_ID[c.id], kw = d.kw || '', A0 = this.pos(c), B = this.pos(t, 6), dz = Math.sign(B[2] - A0[2]) || 1, sa = this.s.p.flatMap((q) => q.b).find((a) => a.u === e.u), pw = clamp((sa ? sa.atk : 3) / 5, 0.55, 1.7), tok = c.tok;
     if (kw.includes('ranged')) { sfx('bow'); this.tween(0.24, (_, x) => { if (c.tok === tok) { k.z = A0[2] - dz * Math.sin(x * PI) * 14; k.pitch = 0.95 - 0.3 * Math.sin(x * PI); } }, E.lin); await this.shoot([A0[0], A0[1] + 10, A0[2] + dz * 20], B, { arrow: true, stick: 1, dur: 0.26, arc: 34, c: [1, 0.8, 0.5], c2: [0.85, 0.85, 0.8], n: 2 }); this.impact(B, pw * 0.8, [1, 0.75, 0.45]); } else {
       sfx(kw.includes('flying') ? 'wings' : 'swing'); const beast = d.tribe === 'Beast', arm = beast ? 'claw' : ARM[d.id] || (d.tribe === 'Giant' ? 'club' : 'sword'), col = beast ? [1, 0.42, 0.18] : d.fac === 'H' ? [1, 0.82, 0.45] : [1, 0.45, 0.18];
+      c.trail = col.map((x) => x * 0.7); this.wait(0.5).then(() => { c.trail = null; }); await this.tween(0.12, (v) => { if (c.tok === tok) { k.z = A0[2] - dz * 20 * v; k.pitch = 0.95 - dz * 0.12 * v; k.y = A0[1] + 8 * v; } }, E.out); A0[2] -= dz * 20; A0[1] += 8;
       this.tween(0.24, (v) => { if (c.tok !== tok) return; k.x = lerp(A0[0], B[0], v * 0.72); k.z = lerp(A0[2], B[2] - dz * 74, v); k.y = lerp(A0[1], 40, v); k.pitch = 0.95 + dz * -0.18 * v; this.st.emit(1, () => ({ p: [k.x + RS(20), 4, k.z + RS(20)], v: [0, 12, 0], size: 40, c: [0.4, 0.3, 0.2], a: 0.3, life: 0.45, k: 1 })); }, E.in); await this.wait(0.08); await this.weapon(arm, B, dz, col, clamp(0.8 + pw * 0.25, 0.9, 1.25));
       if (beast) { sfx('claw'); this.fx(7, [B[0], 14, B[2]], 120 + pw * 30, { dur: 0.5, orient: 'flat', c: col, over: 1, rot: RS(0.5) }); } else { sfx('steel'); this.fx(5, B, 130 + pw * 40, { dur: 0.36, c: col, over: 1, rot: RS(1) + (dz < 0 ? 0 : PI) }); } this.impact(B, pw);
     }
@@ -470,6 +476,7 @@ export class View {
     const c = this.E.get(e.u); if (!c) return ap(); c.limbo = 1; ++c.tok; c.busy = 1; const p = this.pos(c), k = c.k; k.burn = this.ctx && this.ctx.how === 'wave' ? [1, 0.4, 0.08] : [1, 0.5, 0.2];
     if (e.to === 'hand') { this.float([p[0], 40, p[2]], T('Runs away!'), '', 1.3); sfx('lift'); c.busy = 0; c.limbo = 0; ap(); await this.fly(this.E.get(e.u), { dur: 0.6, arc: 90, turn: 0 }); return; }
     sfx('die'); c.dead = 1; this.st.chunks(p, 8, { s: 4, up: 150 }); k.layer = 3; const run = this.tween(0.85, (_, t) => { k.shat = 0.001 + t * 0.95; k.diss = Math.max(0, t * 1.5 - 0.5); k.flash = Math.max(0, 0.5 - t * 3); if (t < 0.85) this.st.emit(2, () => ({ p: [p[0] + RS(34), 10, p[2] + RS(46)], v: [RS(24), R(20, 100), RS(24)], g: -20, size: R(2.5, 7), c: k.burn, life: R(0.5, 1.2), turb: 90 })); }, E.lin).then(() => { c.limbo = 0; this.kill(e.u); }); this.st.emit(10, () => ({ p: [p[0] + RS(30), 8, p[2] + RS(40)], v: [RS(20), R(8, 40), RS(20)], size: R(20, 44), grow: 20, c: [0.1, 0.09, 0.1], a: 0.4, life: R(0.7, 1.4), k: 1 }));
+    { const s0 = { x: p[0], z: p[2] }, H = (BY_ID[c.id] || {}).fac, f = this.fx(19, [p[0], 30, p[2]], [74, 128], { dur: 1.5, delay: 0.22, orient: 'up', c: H === 'H' ? [1, 0.86, 0.5] : H === 'R' ? [1, 0.45, 0.2] : [0.5, 0.95, 0.85], c2: [0.35, 0.5, 0.9], over: 1 }); f.follow = () => [s0.x + Math.sin(f.t * 7) * 6, 34 + 120 * f.t * f.t + 30 * f.t, s0.z]; } // what leaves the card
     if (this.next('die')) await this.wait(0.14); else await run; const keep = c.limbo; ap(); if (keep) c.home = null;
   }
   async on_win(e, ap) {

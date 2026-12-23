@@ -1,14 +1,14 @@
 /* The screens, the pointer, and the thread that joins rules, animation and network. */
-import * as F from './faces.js?v=b40636c6';
-import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=b40636c6';
-import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=b40636c6';
-import { Bot, LEVELS } from './ai.js?v=b40636c6';
-import { View } from './view.js?v=b40636c6';
-import { sfx, wake, mute, isMuted } from './sound.js?v=b40636c6';
-import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=b40636c6';
-import { say, Record, reportText } from './words.js?v=b40636c6';
-import { lessons, HOLD } from './tutor.js?v=b40636c6';
-import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=b40636c6';
+import * as F from './faces.js?v=07e44cae';
+import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=07e44cae';
+import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=07e44cae';
+import { Bot, LEVELS } from './ai.js?v=07e44cae';
+import { View } from './view.js?v=07e44cae';
+import { sfx, wake, mute, isMuted } from './sound.js?v=07e44cae';
+import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=07e44cae';
+import { say, Record, reportText } from './words.js?v=07e44cae';
+import { lessons, HOLD } from './tutor.js?v=07e44cae';
+import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=07e44cae';
 
 const $ = (s) => document.querySelector(s), body = document.body;
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('sd-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('sd-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
@@ -106,7 +106,7 @@ class Table {
   /** The computer's move. It gets the decisions made so far, and never looks at what you hold. */
   async think() {
     const g = this.game, n = g.log.length, can = () => !this.dead && !this.moving && this.game === g && g.log.length === n && g.want && g.want.p !== this.me; if (!can()) return;
-    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=b40636c6', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
+    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=07e44cae', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
     if (!can()) return; if (!a || !g.act(a)) { a = this.bot.pick(g); if (!g.act(a)) return; } this.view.play(g.take());
   }
   get S() { return this.game.S; }
@@ -311,7 +311,7 @@ const opts = () => ({ mist: pick.full, loc: pick.full, lvl: pick.full });
 function home(msg) {
   stopWatch(); stopWatch = () => {}; const go = (k) => () => setup(k);
   $('#screen').replaceChildren(el('div.title', inClaude() ? el('div.share', document.createElement('claude-people'), document.createElement('claude-share')) : null, el('h1', el('img', { src: 'art/word-sunstone.webp', alt: 'Sunstone', width: 900, height: 203 }), el('span', 'DUEL')),
-    el('nav.slab', msg ? el('p.say', msg()) : null, btn(t('Play the computer'), '', go('bot')), btn(t('Play with a friend'), '', go('host')), btn(t('Join a friend'), '', go('join')), btn(t('How to play'), '', rules), btn(t('Past games'), '', past), el('div.foot', seg(LANGS, lang(), (l) => { speak(l); home(msg); }), el('span', `v${String(VERSION).replace(/^v/, '')}`)))));
+    el('nav', msg ? el('p.say', msg()) : null, btn(t('Play the computer'), '', go('bot')), btn(t('Play with a friend'), '', go('host')), btn(t('Join a friend'), '', go('join')), btn(t('How to play'), '', rules), btn(t('Past games'), '', past), el('div.foot', seg(LANGS, lang(), (l) => { speak(l); home(msg); }), el('span', `v${String(VERSION).replace(/^v/, '')}`)))));
 }
 /** Setting up a duel: against the computer, at a table of your own, or at a friend's. */
 function setup(kind, { code = '', msg = '' } = {}) {
