@@ -1,20 +1,20 @@
 /* The screens, the pointer, and the thread that joins rules, animation and network. */
-import * as F from './faces.js?v=01743965';
-import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=01743965';
-import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=01743965';
-import { Bot, LEVELS } from './ai.js?v=01743965';
-import { View } from './view.js?v=01743965';
-import { sfx, wake, mute, isMuted } from './sound.js?v=01743965';
-import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=01743965';
-import { say, Record, reportText } from './words.js?v=01743965';
-import { lessons, HOLD } from './tutor.js?v=01743965';
-import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=01743965';
+import * as F from './faces.js?v=b40636c6';
+import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=b40636c6';
+import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=b40636c6';
+import { Bot, LEVELS } from './ai.js?v=b40636c6';
+import { View } from './view.js?v=b40636c6';
+import { sfx, wake, mute, isMuted } from './sound.js?v=b40636c6';
+import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=b40636c6';
+import { say, Record, reportText } from './words.js?v=b40636c6';
+import { lessons, HOLD } from './tutor.js?v=b40636c6';
+import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=b40636c6';
 
 const $ = (s) => document.querySelector(s), body = document.body;
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('sd-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('sd-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 const ses = { get: (k) => { try { return JSON.parse(sessionStorage.getItem('sd-' + k)); } catch { return null; } }, set: (k, v) => { try { v === null ? sessionStorage.removeItem('sd-' + k) : sessionStorage.setItem('sd-' + k, JSON.stringify(v)); } catch { /* */ } } };
 /** el('div.cls#id', {on:{click}}, ...children) */
-function el(sel, o = {}, ...kids) { const [t, ...r] = sel.split(/(?=[.#])/), e = document.createElement(t || 'div'); for (const x of r) x[0] === '.' ? e.classList.add(x.slice(1)) : (e.id = x.slice(1)); if (typeof o === 'string' || o instanceof Node) { kids.unshift(o); o = {}; } for (const [k, v] of Object.entries(o)) if (k === 'on') for (const n in v) e.addEventListener(n, v[n]); else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v); e.append(...kids.filter((x) => x != null && x !== false)); return e; }
+function el(sel, o = {}, ...kids) { const [t, ...r] = sel.split(/(?=[.#])/), e = document.createElement(t || 'div'); for (const x of r) x[0] === '.' ? e.classList.add(x.slice(1)) : (e.id = x.slice(1)); if (o === null || typeof o === 'string' || o instanceof Node) { kids.unshift(o); o = {}; } for (const [k, v] of Object.entries(o)) if (k === 'on') for (const n in v) e.addEventListener(n, v[n]); else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v); e.append(...kids.filter((x) => x != null && x !== false)); return e; }
 /** Two or more choices side by side; list: [label, value]. */
 const seg = (list, on, fn) => { const x = el('div.seg', ...list.map(([n, v]) => el('button', { type: 'button', 'aria-pressed': String(v === on), on: { click: (e) => { sfx('click'); for (const b of x.children) b.setAttribute('aria-pressed', String(b === e.target)); fn(v); } } }, n))); return x; };
 const btn = (text, sub, fn, cls = '') => { const b = el('button.b', { type: 'button', on: { click: () => { wake(); sfx('click'); fn(); } } }, text, sub ? el('small', sub) : null); if (cls) b.classList.add(...cls.split(' ')); return b; };
@@ -24,7 +24,7 @@ async function copy(s, ok = t('Copied')) { try { await navigator.clipboard.write
 
 /* ---------------------------------------------------------------- dialogs */
 let modalOff = null;
-function dialog(node, { close = true, onclose } = {}) { const m = $('#modal'); if (modalOff) modalOff(); m.replaceChildren(node); m.hidden = false; if (close) node.prepend(btn(t('Close'), '', () => shut(), 'x')); const k = (e) => { if (e.key === 'Escape' && close) shut(); }, c = (e) => { if (close && e.target === m) shut(); }; const shut = () => { m.hidden = true; m.replaceChildren(); removeEventListener('keydown', k); m.removeEventListener('click', c); modalOff = null; onclose && onclose(); }; addEventListener('keydown', k); m.addEventListener('click', c); modalOff = () => { onclose = null; shut(); }; return shut; }
+function dialog(node, { close = true, onclose } = {}) { const m = $('#modal'); if (modalOff) modalOff(); m.replaceChildren(node); m.hidden = false; if (!node.classList.contains('clear')) { const [h, ...rest] = node.children, row = rest.at(-1)?.matches('.row') ? rest.pop() : null; h.className = 'plate'; node.append(el('div.in', ...rest)); if (row) node.append(row); if (close) node.append(btn(t('Close'), '', () => shut(), 'shut')); } const k = (e) => { if (e.key === 'Escape' && close) shut(); }, c = (e) => { if (close && e.target === m) shut(); }; const shut = () => { m.hidden = true; m.replaceChildren(); removeEventListener('keydown', k); m.removeEventListener('click', c); modalOff = null; onclose && onclose(); }; addEventListener('keydown', k); m.addEventListener('click', c); modalOff = () => { onclose = null; shut(); }; return shut; }
 /** Show cards and wait for a choice. mode: 'one', 'some' (n cards or any number) or 'look'. */
 function chooseCards({ title, sub, ids, mode = 'one', n = null, out = '', ok, labels }) {
   return new Promise((done) => {
@@ -106,7 +106,7 @@ class Table {
   /** The computer's move. It gets the decisions made so far, and never looks at what you hold. */
   async think() {
     const g = this.game, n = g.log.length, can = () => !this.dead && !this.moving && this.game === g && g.log.length === n && g.want && g.want.p !== this.me; if (!can()) return;
-    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=01743965', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
+    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=b40636c6', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
     if (!can()) return; if (!a || !g.act(a)) { a = this.bot.pick(g); if (!g.act(a)) return; } this.view.play(g.take());
   }
   get S() { return this.game.S; }
@@ -189,7 +189,7 @@ class Table {
   }
   menu() {
     const speeds = [[t('Slow'), 0.8], [t('Normal'), 1.15], [t('Fast'), 1.8]], quals = [[t('Auto'), 0], [t('Best'), 1], [t('Light'), 0.55]];
-    const shut = dialog(el('div.dlg', el('h2', t('Menu')), el('div', el('label.l', t('Language')), seg(LANGS, lang(), (l) => { shut(); speak(l); this.relang(); this.menu(); })), el('div', el('label.l', t('Tutorial')), seg([[t('On'), true], [t('Off'), false]], this.tut, (v) => this.tutor(v))), el('div', el('label.l', t('Animation speed')), seg(speeds, mem.get('speed', 1.15), (v) => { mem.set('speed', v); this.view.speed = v; })), el('div', el('label.l', t('Picture quality')), seg(quals, mem.get('quality', 0), (v) => { mem.set('quality', v); this.view.quality(v); })), el('div.row', this.over ? null : btn(t('Give up'), '', () => { shut(); this.concede(this.me); this.net && this.net.quit(); }), btn(t('Leave the table'), '', () => { shut(); this.leave(); }))));
+    const shut = dialog(el('div.dlg', el('h2', t('Menu')), el('div', el('label.l', t('Language')), seg(LANGS, lang(), (l) => { shut(); speak(l); this.relang(); this.menu(); })), check(t('Tutorial'), this.tut, (v) => this.tutor(v)), el('div', el('label.l', t('Animation speed')), seg(speeds, mem.get('speed', 1.15), (v) => { mem.set('speed', v); this.view.speed = v; })), el('div', el('label.l', t('Picture quality')), seg(quals, mem.get('quality', 0), (v) => { mem.set('quality', v); this.view.quality(v); })), el('div.row', this.over ? null : btn(t('Give up'), '', () => { shut(); this.concede(this.me); this.net && this.net.quit(); }), btn(t('Leave the table'), '', () => { shut(); this.leave(); }))));
   }
   concede(p) { if (this.over || !this.game) return; this.over = true; this.unteach(); const s = this.game.snap(); s.over = true; s.win = 1 - p; s.phase = 'over'; this.game.pend = null; this.view.q.length = 0; this.view.play([{ t: 'win', p: 1 - p, s }]); }
   leave() { this.dead = true; this.unteach(); this.wk && this.wk.terminate(); clearTimeout(this.bt); this.view.destroy(); this.net && this.net.close(); T = null; body.classList.remove('playing'); $('#hud').hidden = true; $('#hud').replaceChildren(); const c = $('#table'), n = c.cloneNode(); c.replaceWith(n); ses.set('table', null); home(); }
@@ -297,34 +297,52 @@ class Net {
 /* ---------------------------------------------------------------- the first screen */
 const pick = { name: mem.get('name', ''), hero: mem.get('hero', 'roland'), full: mem.get('full', true), tut: mem.get('tut', true) };
 function keepTut(v) { pick.tut = v; mem.set('tut', v); }
+/** A box to tick. */
+const check = (text, on, fn) => { const b = el('button.check', { type: 'button', role: 'checkbox', 'aria-checked': String(on), on: { click: () => { on = !on; sfx('click'); b.setAttribute('aria-checked', String(on)); fn(on); } } }, text); return b; };
 /** Asked before every game: do you want each part of the game explained when it first comes up? */
-const tutPick = () => el('div.tut', el('label.l', t('Tutorial')), seg([[t('On'), true], [t('Off'), false]], pick.tut, keepTut), el('p', t('Explains each part of the game once, when it first comes up.')));
-let stopWatch = () => {}, invited = '';
+const tutPick = () => el('div', check(t('Tutorial'), pick.tut, keepTut), el('p.note', t('Explains each part of the game once, when it first comes up.')));
+/** Where each face is in its painting: across, down, and how close to look. */
+const LOOK = { roland: [.475, .262, 3.3], ilsa: [.525, .172, 4], grizznak: [.49, .215, 2.6], snag: [.5, .235, 1.42], '': [.5, .47, 1.75] };
+/** A portrait in a bronze frame. An empty id is the carved sun: any opponent. */
+const face = (id, name, on, fn) => { const [x, y, z] = LOOK[id] || [.5, .25, 1.8], h = z * (id ? 1.461 : 1.397), at = (c, k) => ((c * k - .5) / (k - 1)) * 100; return el('button.face', { type: 'button', 'aria-label': name, 'aria-pressed': String(on), on: { click: (e) => { wake(); sfx('card'); for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); fn(id); } } }, el('i', { style: `background-image:url(art/${id ? F.artOf(id) : 'back-sun'}.webp);background-size:${z * 100}% auto;background-position:${at(x, z)}% ${at(y, h)}%` }), name.split(' ')[0]); };
+let stopWatch = () => {};
 const opts = () => ({ mist: pick.full, loc: pick.full, lvl: pick.full });
+/** The first screen: the name of the game and five stone buttons. */
 function home(msg) {
-  stopWatch(); const s = $('#screen'), code = el('input.code', { type: 'text', maxlength: 5, placeholder: 'CODE', 'aria-label': t('Table code'), autocomplete: 'off', value: invited, on: { keydown: (e) => e.key === 'Enter' && join(code.value) } }), name = el('input', { type: 'text', maxlength: 20, value: pick.name, placeholder: t('Your name'), id: 'nm', autocomplete: 'nickname', on: { input: () => { pick.name = name.value; mem.set('name', pick.name); } } });
-  const H = el('div.heroes', ...HEROES.map((h) => el('button.hero', { type: 'button', 'aria-label': h.name, 'aria-pressed': String(h.id === pick.hero), on: { click: (e) => { wake(); sfx('card'); pick.hero = h.id; mem.set('hero', h.id); for (const b of H.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); } } }, cardEl(h.id, 640)))), which = seg([[t('Full game'), true], [t('First game'), false]], pick.full, (v) => { pick.full = v; mem.set('full', v); tell(); }), hint = el('p', { style: 'color:var(--dim);font-size:16.5px' }), tell = () => { hint.textContent = pick.full ? t('With Snares, the Mist, rising allies and a Location.') : t('No Snares, Mist, rising allies or Location.'); }, open = el('div.stack'); tell();
-  s.replaceChildren(el('div.home', el('div', el('p.ver', t('Open Quest, rules and cards {v}', { v: VERSION })), el('div.lang', seg(LANGS, lang(), (l) => { speak(l); home(msg); })), inClaude() ? el('div.share', document.createElement('claude-people'), document.createElement('claude-share')) : null, el('h1', 'Sunstone Duel'), el('p.sub', msg ? msg() : t('A duel for two around the marsh of Hollowmere. Choose your hero, open a table and send your friend the code.')), el('div.stack', name, el('div', which, hint), btn(t('Open a table'), t('You get a code for your friend'), () => host(), 'go'), el('div.row', code, btn(t('Join'), '', () => join(code.value), 'fix')), open, btn(t('Play the computer'), t('Easy, medium or hard'), () => practice()), el('div.row', btn(t('Rules'), '', rules), btn(t('Past games'), '', past)))), H));
-  watchTables((L) => { open.replaceChildren(...L.slice(0, 4).map((x) => btn(t('Join {name}', { name: x.name }), t('Table {code}', { code: x.code }), () => join(x.code)))); }).then((f) => { stopWatch = f; });
+  stopWatch(); stopWatch = () => {}; const go = (k) => () => setup(k);
+  $('#screen').replaceChildren(el('div.title', inClaude() ? el('div.share', document.createElement('claude-people'), document.createElement('claude-share')) : null, el('h1', el('img', { src: 'art/word-sunstone.webp', alt: 'Sunstone', width: 900, height: 203 }), el('span', 'DUEL')),
+    el('nav.slab', msg ? el('p.say', msg()) : null, btn(t('Play the computer'), '', go('bot')), btn(t('Play with a friend'), '', go('host')), btn(t('Join a friend'), '', go('join')), btn(t('How to play'), '', rules), btn(t('Past games'), '', past), el('div.foot', seg(LANGS, lang(), (l) => { speak(l); home(msg); }), el('span', `v${String(VERSION).replace(/^v/, '')}`)))));
+}
+/** Setting up a duel: against the computer, at a table of your own, or at a friend's. */
+function setup(kind, { code = '', msg = '' } = {}) {
+  stopWatch(); stopWatch = () => {}; let lv = mem.get('level', 'easy'), foe = null; if (!LEVELS[lv]) lv = 'easy';
+  const ABOUT = { easy: t('Plays one move at a time and makes mistakes. Good for learning.'), medium: t('Plans its whole turn, and bluffs.'), hard: t('Thinks through many possible days ahead. It never sees your hand or your Mist.') };
+  const part = (title, ...kids) => el('div', el('p.l', title), ...kids), note = (f) => { const p = el('p.note'); (p.tell = () => { p.textContent = f(); })(); return p; };
+  const name = el('input', { type: 'text', maxlength: 20, value: pick.name, placeholder: t('Your name'), 'aria-label': t('Your name'), autocomplete: 'nickname', on: { input: () => { pick.name = name.value; mem.set('name', pick.name); } } });
+  const card = el('div.frame'), foes = el('div.faces'), show = () => { card.replaceChildren(cardEl(pick.hero, 640)); foe = null; const mine = BY_ID[pick.hero]; foes.replaceChildren(face('', t('Surprise me'), true, () => { foe = null; }), ...HEROES.filter((h) => h.fac !== mine.fac).map((h) => face(h.id, h.name, false, (id) => { foe = id; }))); foes.firstChild.lastChild.textContent = t('Surprise me'); };
+  show(); const heroes = el('div.faces', ...HEROES.map((h) => face(h.id, h.name, h.id === pick.hero, (id) => { pick.hero = id; mem.set('hero', id); show(); })));
+  const how = note(() => ABOUT[lv]), what = note(() => (pick.full ? t('With Snares, the Mist, rising allies and a Location.') : t('No Snares, Mist, rising allies or Location.')));
+  const game = () => part(t('Rules'), seg([[t('Full game'), true], [t('First game'), false]], pick.full, (v) => { pick.full = v; mem.set('full', v); what.tell(); }), what);
+  const box = el('input.code', { type: 'text', maxlength: 5, placeholder: 'CODE', 'aria-label': t('Table code'), autocomplete: 'off', value: code, on: { keydown: (e) => e.key === 'Enter' && join(box.value) } }), list = el('div.list', el('p', t('No open table right now. Ask your friend for the code.')));
+  const V = { bot: { title: t('Play the computer'), opts: () => [part(t('Your name'), name), part(t('Opponent'), foes), part(t('How strong?'), seg([[t('Easy'), 'easy'], [t('Medium'), 'medium'], [t('Hard'), 'hard']], lv, (v) => { lv = v; mem.set('level', v); how.tell(); }), how), game()], go: [t('Start'), () => practice(lv, foe)] }, host: { title: t('Play with a friend'), opts: () => [part(t('Your name'), name), game(), el('p.note', t('You get a code for your friend.'))], go: [t('Open the table'), () => host()] }, join: { title: t('Join a friend'), opts: () => [msg ? el('p', msg) : null, part(t('Your name'), name), part(t('Table code'), box), inClaude() ? part(t('Open tables'), list) : null], go: [t('Join'), () => join(box.value)] } }[kind];
+  $('#screen').replaceChildren(el('div.setup.' + kind, el('div.slab', el('h2.plate', V.title), el('div.cols', el('div.mine', el('p.l', t('Your hero')), card, heroes), el('div.opts', ...V.opts().filter(Boolean), tutPick())), el('div.foot', btn(t('Back'), '', () => home()), btn(V.go[0], '', V.go[1], 'go')))));
+  if (kind === 'join') watchTables((L) => { if (L.length) list.replaceChildren(...L.slice(0, 8).map((x) => el('button', { type: 'button', on: { click: () => { wake(); sfx('click'); join(x.code); } } }, el('span', x.name), el('b', x.code)))); else list.replaceChildren(el('p', t('No open table right now. Ask your friend for the code.'))); }).then((f) => { if (list.isConnected) stopWatch = f; else f(); });
 }
 const me = () => (pick.name.trim() || t('Player')).slice(0, 20);
-/** Choose how strong the computer is, and whom it plays. */
+/** Sit down against the computer. */
 function practice(level, rival) {
-  const mine = BY_ID[pick.hero], L = HEROES.filter((h) => h.fac !== mine.fac);
-  if (LEVELS[level]) { stopWatch(); const foe = BY_ID[rival] || L[Math.floor(Math.random() * L.length)]; return void new Table({ mode: 'bot', me: 0, level, names: [me(), foe.name === me() ? t('Rival') : foe.name] }).begin({ seed: newSeed(), heroes: [mine.id, foe.id], opts: opts() }); }
-  let lv = mem.get('level', 'easy'), foe = null; const ABOUT = { easy: t('Plays one move at a time and makes mistakes. Good for learning.'), medium: t('Plans its whole turn, and bluffs.'), hard: t('Thinks through many possible days ahead. It never sees your hand or your Mist.') }, hint = el('p', { style: 'color:var(--dim)' }), tell = () => { hint.textContent = ABOUT[lv]; };
-  tell();
-  const shut = dialog(el('div.dlg', { style: 'width:min(520px,94vw)' }, el('h2', t('Play the computer')), el('div', el('label.l', t('How strong?')), seg([[t('Easy'), 'easy'], [t('Medium'), 'medium'], [t('Hard'), 'hard']], lv, (v) => { lv = v; mem.set('level', v); tell(); }), hint), el('div', el('label.l', t('Who plays against {name}?', { name: mine.name })), seg([[t('Surprise me'), null], ...L.map((h) => [h.name, h.id])], null, (v) => { foe = v; })), tutPick(), btn(t('Start'), pick.full ? t('Full game') : t('First game rules'), () => { shut(); practice(lv, foe); }, 'go')));
+  const mine = BY_ID[pick.hero], L = HEROES.filter((h) => h.fac !== mine.fac), foe = BY_ID[rival] || L[Math.floor(Math.random() * L.length)]; stopWatch();
+  new Table({ mode: 'bot', me: 0, level: LEVELS[level] ? level : 'easy', names: [me(), foe.name === me() ? t('Rival') : foe.name] }).begin({ seed: newSeed(), heroes: [mine.id, foe.id], opts: opts() });
 }
 const state = (seat, c) => ({ v: PROTO, c, id: newId(), seat, n: me(), h: pick.hero, sd: newSeed(), o: opts(), w: null, r: 0, g: 0, l: '', x: 0 });
 function host() { stopWatch(); lobby(new Net(state(0, newCode()))); }
 function join(c) { c = c.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length !== 5) return toast(t('A table code has 5 letters or digits')); stopWatch(); lobby(new Net(state(1, c))); }
 function lobby(net) {
-  const st = net.st, s = $('#screen'), fig = (h, n) => el('figure', h ? cardEl(h, 340) : el('div.empty', n), h ? el('b', n) : ''), vs = el('div.vs'), p = el('p.sub'), go = btn(t('Start'), '', () => { st.r = 1; go.disabled = true; net.push(); draw(); if (net.peer) net.hear(net.peer); }, 'go'); let conn = 'wait', slow = false; setTimeout(() => { slow = true; if (!net.table && !net.shut) draw(); }, 12000);
+  const st = net.st, s = $('#screen'), fig = (h, n) => el('figure', el('div.frame', h ? cardEl(h, 340) : el('div.empty', n)), el('b', h ? n : '\u00a0')), vs = el('div.vs'), p = el('p.sub'), go = btn(t('Start'), '', () => { st.r = 1; go.disabled = true; net.push(); draw(); if (net.peer) net.hear(net.peer); }, 'go'); let conn = 'wait', slow = false; setTimeout(() => { slow = true; if (!net.table && !net.shut) draw(); }, 12000);
   const link = location.protocol.startsWith('http') && !inClaude() ? `${location.origin}${location.pathname}?t=${st.c}${location.search.includes('net=') ? '&net=' + new URLSearchParams(location.search).get('net') : ''}` : null;
   const draw = () => { const m = net.peer; go.disabled = !m || st.r > 0; vs.replaceChildren(fig(st.h, st.n), el('h2', t('against')), m ? fig(m.h, m.n) : fig(null, st.seat ? t('Looking for the table') : t('An empty chair'))); p.textContent = conn !== 'on' && inClaude() && net.link && net.link.kind !== 'room' ? t('This view can’t reach other players. Open the page while signed in to Claude, with an invitation from its owner.') : conn !== 'on' ? (slow ? t('This network seems to block the connection. Try another Wi-Fi, or share your phone’s mobile data.') : t('Connecting…')) : !m ? (st.seat ? t('Looking for this table. Check the code if this takes long.') : inClaude() ? t('Your friend opens this same page and joins with the code, or clicks your name in the list.') : t('Send this code or the link to your friend.')) : st.r ? t('Waiting for {name} to start.', { name: m.n }) : m.r ? t('{name} is ready.', { name: m.n }) : t('{name} is here. Both of you press Start.', { name: m.n }); };
   net.onstatus = (x) => { conn = x; draw(); }; net.onpeer = () => { if (!net.table) draw(); }; net.onfull = () => { net.close(); home(); toast(t('This table already has two players')); }; net.onold = () => { p.textContent = t('You and your friend have different versions of this page. Both of you reload it.'); };
-  s.replaceChildren(el('div.lobby', el('p.ver', st.seat ? t('Joining table') : t('Your table')), el('div.big', st.c), p, tutPick(), el('div.row', go, link ? btn(t('Copy the link'), '', () => copy(link, t('Link copied'))) : btn(t('Copy the code'), '', () => copy(st.c, t('Code copied'))), btn(t('Leave'), '', () => { net.close(); home(); })), vs)); draw(); net.open();
+  s.replaceChildren(el('div.lobby', el('div.slab', el('h2.plate', st.seat ? t('Joining table') : t('Your table')), el('div.big', st.c), p, vs, el('div.row', go, link ? btn(t('Copy the link'), '', () => copy(link, t('Link copied'))) : btn(t('Copy the code'), '', () => copy(st.c, t('Code copied'))), btn(t('Leave'), '', () => { net.close(); home(); }))))); draw(); net.open();
 }
 
 /* ---------------------------------------------------------------- start */
@@ -339,5 +357,5 @@ addEventListener('error', (e) => console.error('page', e.message));
   const q = new URLSearchParams(location.search), was = ses.get('table'); if (q.get('hero') && BY_ID[q.get('hero')]) pick.hero = q.get('hero'); if (q.get('name')) pick.name = q.get('name'); if (q.get('tut')) pick.tut = q.get('tut') !== '0';
   try { document.createElement('canvas').getContext('webgl2') || home(() => t('This browser can’t draw the table. Try a recent Chrome, Edge, Firefox or Safari.')); } catch { /* */ }
   if (was && was.st && was.st.v === PROTO) { const n = new Net(was.st); try { n.resume(was); await n.open(); return; } catch (e) { console.error(e); ses.set('table', null); } }
-  if (q.get('t')) { if (!pick.name) pick.name = t('Friend'); const c = q.get('t').toUpperCase().slice(0, 5); home(() => t('You are invited to table {code}. Choose your hero, then press Join.', { code: c })); invited = c; $('.code').value = c; } else home();
+  if (q.get('t')) { if (!pick.name) pick.name = t('Friend'); const c = q.get('t').toUpperCase().slice(0, 5); setup('join', { code: c, msg: t('You are invited to table {code}. Choose your hero, then press Join.', { code: c }) }); } else home();
 })();
