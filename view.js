@@ -1,10 +1,10 @@
 /* Turns what happens in the rules into what you see: every event of the engine has its own animation here. */
-import * as F from './faces.js?v=07e44cae';
-import { BY_ID } from './cards.js?v=07e44cae';
-import { PLACES } from './places.js?v=07e44cae';
-import { Stage, lerp, clamp, DEG } from './gl.js?v=07e44cae';
-import { sfx, wind, place } from './sound.js?v=07e44cae';
-import { t as T, kw } from './lang.js?v=07e44cae';
+import * as F from './faces.js?v=d591861d';
+import { BY_ID } from './cards.js?v=d591861d';
+import { PLACES } from './places.js?v=d591861d';
+import { Stage, lerp, clamp, DEG } from './gl.js?v=d591861d';
+import { sfx, wind, place } from './sound.js?v=d591861d';
+import { t as T, kw } from './lang.js?v=d591861d';
 
 const Z = 208, A = 100, SL = F.MAT.slot, PI = Math.PI;
 const E = { lin: (t) => t, out: (t) => 1 - (1 - t) ** 3, in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2), back: (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2, hop: (t) => Math.sin(t * PI) };
@@ -77,7 +77,7 @@ export class View {
     st.step(Math.min(dt, 0.1));
     st.tod += (this.todT - st.tod) * (1 - Math.exp(-dt * 1.5)); wind(clamp(1 - Math.abs((st.tod % 1) - 0.75) * 4));
     st.glide(Math.min(rdt * Math.max(1, sp * 0.7), 0.05)); st.camera(); const H = this.cv.clientHeight, ch = 1 - Math.exp(-rdt * 13 * Math.max(1, sp * 0.8));
-    this.hy = clamp(H * 0.31, 120, 300); this.low = (this.low || 0) + ((this.lowT || 0) - (this.low || 0)) * ch;
+    this.hy = clamp(H * 0.31, 80, 300); this.low = (this.low || 0) + ((this.lowT || 0) - (this.low || 0)) * ch;
     const cards = [];
     for (const e of this.E.values()) {
       const k = e.k; if (e.insp) this.inspecting(e, ch); else if (e.busy && e.pin) Object.assign(k, e.pin()); else if (!e.busy && e.home) {
@@ -135,7 +135,7 @@ export class View {
     F.face(id, { board: true, st: st && (st.kw || st.uses != null) ? st : null, hp: st && st.kw === undefined ? st.hp : null, canvas: this.scratch });
     if (e.own) this.st.retex(e.own, this.scratch); else e.own = this.st.tex(this.scratch); e.k.tex = e.own;
   }
-  handSlot(i, n, mine = true) { const Wd = this.cv.clientWidth, H = this.cv.clientHeight, h = this.hy * (mine ? 1 : 0.52), w = h * 0.716, mid = i - (n - 1) / 2, room = mine ? Math.min(Wd * 0.56, Wd - (H < 521 ? 212 : 276) - w * 0.4) : Wd * 0.3, gap = Math.min(w * 0.86, room / Math.max(n, 1)), half = ((n - 1) * gap + w) / 2, cx = mine ? Math.max(Math.min(Wd / 2, Wd - (H < 521 ? 212 : 276) - half), half + 6) : Wd / 2; return { x: cx + mid * gap, y: mine ? H - h * 0.15 + mid * mid * h * 0.008 + (this.low || 0) * h * 0.42   : -h * 0.27, w, h, gap, mid }; }
+  handSlot(i, n, mine = true) { const Wd = this.cv.clientWidth, H = this.cv.clientHeight, h = this.hy * (mine ? 1 : 0.52), w = h * 0.716, mid = i - (n - 1) / 2, L = mine ? this.handL || 0 : 0, Rt = Wd - (H < 521 ? 212 : 276), room = mine ? Math.min(Wd * 0.56, Rt - L - w) : Wd * 0.3, gap = Math.min(w * 0.86, room / Math.max(n, 1)), half = ((n - 1) * gap + w) / 2, cx = mine ? Math.max(Math.min(Wd / 2, Rt - half), L + half + 2) : Wd / 2; return { x: cx + mid * gap, y: mine ? H - h * 0.15 + mid * mid * h * 0.008 + (this.low || 0) * h * 0.42   : -h * 0.27, w, h, gap, mid }; }
   /** Where a card rests: its own place on the table or in a hand. */
   pose(e) { return e.home.hand === undefined ? e.home : this.place(this.inHand(e)); }
   inHand(e) {

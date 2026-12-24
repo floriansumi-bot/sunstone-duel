@@ -1,14 +1,14 @@
 /* The screens, the pointer, and the thread that joins rules, animation and network. */
-import * as F from './faces.js?v=07e44cae';
-import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=07e44cae';
-import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=07e44cae';
-import { Bot, LEVELS } from './ai.js?v=07e44cae';
-import { View } from './view.js?v=07e44cae';
-import { sfx, wake, mute, isMuted } from './sound.js?v=07e44cae';
-import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=07e44cae';
-import { say, Record, reportText } from './words.js?v=07e44cae';
-import { lessons, HOLD } from './tutor.js?v=07e44cae';
-import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=07e44cae';
+import * as F from './faces.js?v=d591861d';
+import { BY_ID, HEROES, CARDS, LOCATIONS, MONSTERS, TOKENS, REMIND, VERSION } from './cards.js?v=d591861d';
+import { Game, canInvoke, canHide, canAttack, attackTargets, targets, levelTargets, powerTargets, sunday, isBluff } from './engine.js?v=d591861d';
+import { Bot, LEVELS } from './ai.js?v=d591861d';
+import { View } from './view.js?v=d591861d';
+import { sfx, wake, mute, isMuted } from './sound.js?v=d591861d';
+import { openLink, newCode, newId, newSeed, PROTO, watchTables, inClaude } from './net.js?v=d591861d';
+import { say, Record, reportText } from './words.js?v=d591861d';
+import { lessons, HOLD } from './tutor.js?v=d591861d';
+import { t, tn, kw, remind, inText, lang, setLang, LANGS } from './lang.js?v=d591861d';
 
 const $ = (s) => document.querySelector(s), body = document.body;
 const mem = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('sd-' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('sd-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
@@ -106,7 +106,7 @@ class Table {
   /** The computer's move. It gets the decisions made so far, and never looks at what you hold. */
   async think() {
     const g = this.game, n = g.log.length, can = () => !this.dead && !this.moving && this.game === g && g.log.length === n && g.want && g.want.p !== this.me; if (!can()) return;
-    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=07e44cae', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
+    let a = null; if (this.bot.o.deep && !this.noWorker) { this.wk ||= new Worker(new URL('./ai-worker.js?v=d591861d', import.meta.url), { type: 'module' }); a = await new Promise((ok) => { const id = (this.wn = (this.wn || 0) + 1), t = setTimeout(() => ok(null), 6000); this.wk.onmessage = ({ data: d }) => { if (d.n === id) { clearTimeout(t); ok(d.a || null); } }; this.wk.onerror = () => { clearTimeout(t); ok(null); }; this.wk.postMessage({ n: id, cfg: g.cfg, log: g.log, level: this.level, seen: this.bot.seen }); }).catch(() => null); if (!a) { this.noWorker = true; this.bot.o.think = 250; } }
     if (!can()) return; if (!a || !g.act(a)) { a = this.bot.pick(g); if (!g.act(a)) return; } this.view.play(g.take());
   }
   get S() { return this.game.S; }
@@ -164,7 +164,7 @@ class Table {
 
   /* -------------------- what is written around the table */
   buildHud() {
-    const h = $('#hud'), u = this.ui; h.hidden = false; h.replaceChildren(); u.foe = el('div.who.foe', el('b'), el('span'), el('em')); u.me = el('div.who.me', el('b'), el('span'), el('em')); u.acts = el('div#acts'); u.ask = el('div#ask.on', { hidden: true }); u.chips = el('div#chips', { hidden: true }); u.side = el('div#side', { hidden: true }); u.read = el('div#read', { hidden: true }); u.log = el('div#log.on', { hidden: true }); u.talk = el('div#talk', { hidden: true }); u.bar = el('div#bar');
+    const h = $('#hud'), u = this.ui; h.hidden = false; h.replaceChildren(); const hp = () => { const i = el('i.hp', { hidden: true }); i.innerHTML = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21C5 15 1 11.300 1 6.800A5.800 5.800 0 0 1 12 4.200 5.800 5.800 0 0 1 23 6.800C23 11.300 19 15 12 21z"/></svg><u></u>'; return i; }; u.foe = el('div.who.foe', el('b'), el('span'), el('em'), hp()); u.me = el('div.who.me', el('b'), el('span'), el('em'), hp()); u.acts = el('div#acts'); u.ask = el('div#ask.on', { hidden: true }); u.chips = el('div#chips', { hidden: true }); u.side = el('div#side', { hidden: true }); u.read = el('div#read', { hidden: true }); u.log = el('div#log.on', { hidden: true }); u.talk = el('div#talk', { hidden: true }); u.bar = el('div#bar');
     u.sound = btn(isMuted() ? t('Sound off') : t('Sound on'), '', () => { mute(!isMuted()); u.sound.firstChild.textContent = isMuted() ? t('Sound off') : t('Sound on'); });
     u.bar.append(btn(t('Log'), '', () => { u.log.hidden = !u.log.hidden; if (!u.log.hidden) this.drawLog(); }), btn(t('Rules'), '', rules), ...(this.mode === 'net' ? [btn(t('Say'), '', () => { u.talk.hidden = !u.talk.hidden; })] : []), u.sound, btn(t('Menu'), '', () => this.menu()));
     u.talk.append(...['Hello!', 'Well played', 'Is that a bluff?', 'Ouch!', 'Thinking…', 'Good game'].map((x) => btn(t(x), '', () => { u.talk.hidden = true; this.net.say(x); this.said(this.me, x); })));
@@ -174,7 +174,11 @@ class Table {
   said(p, x) {
     const w = p === this.me ? this.ui.me : this.ui.foe; if (!w) return; for (const o of [w, body]) o.querySelector(':scope > .says')?.remove(); const over = p !== this.me && !$('#modal').hidden, b = el(over ? 'div.says.over' : 'div.says', { role: 'status' }, over ? t('{name}: {n}', { name: this.names[p], n: t(x) }) : t(x)); (over ? body : w).append(b); sfx(p === this.me ? 'hover' : 'yes'); setTimeout(() => { b.classList.add('off'); setTimeout(() => b.remove(), 400); }, p === this.me ? 3000 : 6000);
   }
-  numbers(s) { this.snapS = s; this.ui.acts.style.opacity = s.over || s.phase === 'night' || s.phase === 'setup' || (this.moving && s.cur !== this.me) ? 0 : 1; const line = (q) => t('{day}, hand {h}, deck {d}', { day: t(q.sun !== q.day ? 'Day {n} (counts as {m})' : 'Day {n}', { n: q.day, m: q.sun }), h: q.hand.length, d: q.deck }); for (const [e, p] of [[this.ui.me, this.me], [this.ui.foe, 1 - this.me]]) { e.children[0].textContent = this.names[p]; e.children[1].textContent = s.p[p].day ? line(s.p[p]) : ''; e.children[2].textContent = s.p[p].loud && !s.over ? t('The monster heard this') : ''; e.classList.toggle('act', s.cur === p && s.phase !== 'night' && s.phase !== 'setup' && !s.over); } }
+  numbers(s) { this.snapS = s; this.ui.acts.style.opacity = s.over || s.phase === 'night' || s.phase === 'setup' || (this.moving && s.cur !== this.me) ? 0 : 1; const line = (q, own) => t(own && innerHeight < 521 ? '{day}, deck {d}' : '{day}, hand {h}, deck {d}', { day: t(q.sun !== q.day ? 'Day {n} (counts as {m})' : 'Day {n}', { n: q.day, m: q.sun }), h: q.hand.length, d: q.deck }); for (const [e, p] of [[this.ui.me, this.me], [this.ui.foe, 1 - this.me]]) { e.children[0].textContent = this.names[p]; e.children[1].textContent = s.p[p].day ? line(s.p[p], p === this.me) : ''; this.health(e.children[3], Math.max(0, s.p[p].hp)); e.children[2].textContent = s.p[p].loud && !s.over ? t('The monster heard this') : ''; e.classList.toggle('act', s.cur === p && s.phase !== 'night' && s.phase !== 'setup' && !s.over); } this.room(); }
+  /** A hero's health, beside the name: the hand or a big card can lie over the hero, never over this. */
+  health(i, n) { const u = i.lastChild, was = i.hidden ? n : +u.textContent; i.hidden = false; u.textContent = n; i.title = t('Health'); i.setAttribute('aria-label', `${t('Health')} ${n}`); i.classList.toggle('low', n <= 8); if (n !== was) i.animate?.([{ transform: 'scale(1.5)', filter: 'brightness(1.8)' }, { transform: 'none', filter: 'none' }], { duration: 600, easing: 'ease-out' }); }
+  /** The hand is laid between the name plate and the buttons. */
+  room() { const w = this.ui.me; if (w && this.view) this.view.handL = w.offsetLeft < innerWidth / 2 && w.offsetTop + w.offsetHeight > innerHeight - this.view.hy * 0.6 ? w.offsetLeft + w.offsetWidth + 4 : 0; }
   status() {
     if (!this.moving) this.ui.acts.style.opacity = 1; const A = this.ui.acts, w = this.game && this.game.want; if (!w || this.over) return A.replaceChildren(); if (this.moving) { for (const b of A.querySelectorAll('button')) b.disabled = true; return; }
     if (w.p !== this.me) return A.replaceChildren(el('div.pips', w.k === 'main' ? t('{name}’s day', { name: this.names[w.p] }) + (this.bot ? ` (${t(this.level)})` : '') : t('{name} is choosing', { name: this.names[w.p] }))); if (w.k !== 'main') return A.replaceChildren();
@@ -349,6 +353,9 @@ function lobby(net) {
 window.sd = null;
 /** Set the language of the page, and remember it. */
 function speak(l, keep = true) { setLang(l); if (keep) mem.set('lang', l); $('#turn p').textContent = t('Turn your phone sideways to play.'); }
+/** Phones change the height when their address bar comes and goes, and iPhones can leave the page pushed up under it: put it back, and lay the hand out again. */
+let sized = 0; const fitPage = () => { clearTimeout(sized); sized = setTimeout(() => { if (scrollX || scrollY) scrollTo(0, 0); if (T && T.snapS) T.numbers(T.snapS); }, 120); };
+addEventListener('resize', fitPage); addEventListener('orientationchange', () => setTimeout(fitPage, 350)); window.visualViewport?.addEventListener('resize', fitPage);
 addEventListener('error', (e) => console.error('page', e.message));
 (async () => {
   const asked = new URLSearchParams(location.search).get('lang'), saved = asked || mem.get('lang', null); speak(saved || ((navigator.language || '').toLowerCase().startsWith('fr') ? 'fr' : 'en'), !!asked);

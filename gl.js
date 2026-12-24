@@ -1,6 +1,6 @@
-import { MODEL } from './mesh.js?v=07e44cae';
-import { GOTHIC_FLAMES, DRAGON_FLAMES } from './lanterns.js?v=07e44cae';
-import { PLACES, AIR } from './places.js?v=07e44cae';
+import { MODEL } from './mesh.js?v=d591861d';
+import { GOTHIC_FLAMES, DRAGON_FLAMES } from './lanterns.js?v=d591861d';
+import { PLACES, AIR } from './places.js?v=d591861d';
 /* The table, drawn with WebGL2: a camera, lit cards that bend, soft shadows, drifting mist, particles, spell effects and bloom. */
 export const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const DEG = Math.PI / 180;

@@ -1,8 +1,8 @@
 /* The language of this player's page. English is the source; French is a dictionary on top (fr.js, cards-fr.js).
    The rules only use ids, so two friends can each play in their own language at the same table. */
-import { BY_ID, REMIND } from './cards.js?v=07e44cae';
-import { UI_FR, REMIND_FR } from './fr.js?v=07e44cae';
-import { HEROES_FR, CARDS_FR, MONSTERS_FR } from './cards-fr.js?v=07e44cae';
+import { BY_ID, REMIND } from './cards.js?v=d591861d';
+import { UI_FR, REMIND_FR } from './fr.js?v=d591861d';
+import { HEROES_FR, CARDS_FR, MONSTERS_FR } from './cards-fr.js?v=d591861d';
 export const LANGS = [['English', 'en'], ['Français', 'fr']];
 let cur = 'en'; export const lang = () => cur;
 /** French spacing: a space that never breaks before ! ? : ; and inside « », curly apostrophes. */
